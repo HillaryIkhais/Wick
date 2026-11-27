@@ -1,0 +1,30 @@
+{
+  "name": "fillguard",
+  "version": "0.1.0",
+  "private": true,
+  "description": "FILLGUARD — Hyperliquid testnet companion that catches positions silently left without stop-loss protection on Even Realities G2",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "next lint",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "next": "15.1.0",
+    "react": "19.0.0",
+    "react-dom": "19.0.0",
+    "zod": "3.24.1"
+  },
+  "devDependencies": {
+    "tailwindcss": "^3.4.0",
+    "postcss": "^8.4.0",
+    "autoprefixer": "^10.4.0",
+    "typescript": "5.7.3",
+    "@types/node": "22.10.0",
+    "@types/react": "19.0.0",
+    "vitest": "^2.1.0",
+    "jsdom": "^25.0.0"
+  }
+}
