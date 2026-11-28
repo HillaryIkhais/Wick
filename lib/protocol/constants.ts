@@ -14,7 +14,7 @@ export const G2_DISPLAY = {
   MONOCHROME: true,
 } as const;
 
-// EXITPROOF definitive position-integrity states
+// WICK definitive position-integrity states
 export const EXIT_STATE = {
   UNPROTECTED: "UNPROTECTED",
   UNDER_COVERED: "UNDER_COVERED",

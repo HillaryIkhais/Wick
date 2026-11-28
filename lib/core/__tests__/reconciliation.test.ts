@@ -74,7 +74,7 @@ const makeL2Book = (overrides: Partial<{
   };
 };
 
-describe("EXITPROOF reconciliation engine", () => {
+describe("WICK reconciliation engine", () => {
   describe("positionSide", () => {
     it("returns buy for positive position value", () => {
       expect(positionSide({ positionValue: 100n })).toBe("buy");

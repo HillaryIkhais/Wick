@@ -13,7 +13,7 @@
 ## Threats and mitigations
 
 ### T1: API response says success but order didn't actually place
-**Mitigation:** After every recovery action, EXITPROOF re-fetches chain state and re-runs reconciliation. FLAT_VERIFIED is only shown when the exchange confirms zero remaining exposure.
+**Mitigation:** After every recovery action, WICK re-fetches chain state and re-runs reconciliation. FLAT_VERIFIED is only shown when the exchange confirms zero remaining exposure.
 
 ### T2: Stop-loss triggered but rests unfilled
 **Mitigation:** Triggered orders are categorized as `triggeredResting`, not as armed coverage. They do not count toward position protection. The state becomes TRIGGERED_NOT_FILLED.

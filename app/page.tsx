@@ -10,7 +10,7 @@ type ExitState =
   | "PARTIALLY_EXITED"
   | "FLAT_VERIFIED";
 
-interface EXITPROOFState {
+interface WICKState {
   state: ExitState;
   coin: string;
   positionSize: string;
@@ -42,7 +42,7 @@ interface EXITPROOFState {
   mockMode: boolean;
 }
 
-const INITIAL_STATE: EXITPROOFState = {
+const INITIAL_STATE: WICKState = {
   state: "FLAT_VERIFIED",
   coin: "ETH",
   positionSize: "0",
@@ -59,8 +59,8 @@ const INITIAL_STATE: EXITPROOFState = {
   mockMode: false,
 };
 
-export default function EXITPROOFPage() {
-  const [state, setState] = useState<EXITPROOFState>(INITIAL_STATE);
+export default function WICKPage() {
+  const [state, setState] = useState<WICKState>(INITIAL_STATE);
   const [recovering, setRecovering] = useState(false);
   const [recoveryResult, setRecoveryResult] = useState<{
     success: boolean;
@@ -184,7 +184,7 @@ export default function EXITPROOFPage() {
         {/* Header */}
         <div className="g2-header">
           <div className="flex items-center gap-2">
-            <span className="g2-title">EXITPROOF</span>
+            <span className="g2-title">WICK</span>
             <span className="g2-subtitle">· HYPERLIQUID TESTNET</span>
           </div>
           <div className="flex items-center gap-1">

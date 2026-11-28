@@ -1,12 +1,12 @@
-# JUDGES.md — EXITPROOF Review Path
+# JUDGES.md — WICK Review Path
 
 **5-minute reviewer guide for hackathon judges.**
 
 ## What this project does
 
-EXITPROOF is a Hyperliquid testnet companion that runs on the Even Realities G2 glasses (576 × 288 monochrome display). It proves whether a stop-loss actually protects a trader's position — not merely whether one exists.
+WICK is a Hyperliquid testnet companion that runs on the Even Realities G2 glasses (576 × 288 monochrome display). It proves whether a stop-loss actually protects a trader's position — not merely whether one exists.
 
-Hyperliquid stop-limit orders can trigger and rest unfilled. The trader sees a stop order and believes they're protected. They're not. EXITPROOF detects this and other exit-integrity failures, then guides the trader through a bounded, human-approved recovery.
+Hyperliquid stop-limit orders can trigger and rest unfilled. The trader sees a stop order and believes they're protected. They're not. WICK detects this and other exit-integrity failures, then guides the trader through a bounded, human-approved recovery.
 
 ## The 60-second demo
 
@@ -31,7 +31,7 @@ Hyperliquid stop-limit orders can trigger and rest unfilled. The trader sees a s
 
 ## Mode badge
 
-The screen shows a **MOCK** badge (mock mode). Set `FILLGUARD_MOCK` unset and provide `HYPERLIQUID_PRIVATE_KEY` for real testnet integration.
+The screen shows a **MOCK** badge (mock mode). Set `WICK_MOCK` unset and provide `HYPERLIQUID_PRIVATE_KEY` for real testnet integration.
 
 ## Code locations
 

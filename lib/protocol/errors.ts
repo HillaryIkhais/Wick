@@ -85,7 +85,7 @@ export const ERRORS = {
     code: "recovery_rejected",
     message: "User declined the recovery action — exposure remains",
     retryable: false,
-    nextAction: "Re-open EXITPROOF and confirm when ready",
+    nextAction: "Re-open WICK and confirm when ready",
     context,
   }),
 

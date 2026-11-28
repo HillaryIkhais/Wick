@@ -8,7 +8,7 @@ export async function GET() {
     apiUrl: process.env.HYPERLIQUID_API_URL ?? "https://api.hyperliquid-testnet.xyz",
     walletAddress: process.env.HYPERLIQUID_WALLET_ADDRESS ?? "0x0",
     privateKey: process.env.HYPERLIQUID_PRIVATE_KEY,
-    mockMode: process.env.FILLGUARD_MOCK === "1",
+    mockMode: process.env.WICK_MOCK === "1",
     requestTimeoutMs: 5000,
   });
 
@@ -18,7 +18,7 @@ export async function GET() {
     ok: health.ok,
     mode: health.mode,
     latencyMs: health.latencyMs,
-    service: "fillguard",
+    service: "wick",
     version: "0.1.0",
   });
 }

@@ -1,4 +1,4 @@
-# EXITPROOF
+# WICK
 
 **A stop-loss is not proof that you exited.**
 
@@ -16,9 +16,9 @@ A third-party analysis of 526 relevant stop-limit orders on BTC, ETH and SOL (tr
 
 There's a second failure: if an entry order partially fills and the trader cancels the remainder, Hyperliquid cancels attached TP/SL children too. The filled position remains, unprotected.
 
-## What EXITPROOF does
+## What WICK does
 
-EXITPROOF runs on the Even Realities G2 glasses (576 × 288 monochrome display) and reconciles four things:
+WICK runs on the Even Realities G2 glasses (576 × 288 monochrome display) and reconciles four things:
 
 1. The **actual position** from Hyperliquid testnet
 2. The **remaining size** of reduce-only exit orders
@@ -40,7 +40,7 @@ No LLM decides safety. Deterministic reconciliation decides.
 ## Demo flow (30 seconds)
 
 ```
-SCREEN: EXITPROOF · HYPERLIQUID TESTNET
+SCREEN: WICK · HYPERLIQUID TESTNET
 STATE: TRIGGERED_NOT_FILLED
 COIN: ETH
 POSITION: 0.30 ETH
@@ -60,7 +60,7 @@ Position closed on exchange — zero remaining exposure confirmed
 
 ## The competitive advantage
 
-Existing G2 finance projects (GlanceFi, CryptoGlance, Market Intel G2) show prices and paper portfolios. None verify whether a stop-loss actually protects the position. Open-source competitors like Open Broker Guardian check for the *presence* of a stop order but don't compare remaining order quantity against actual position size. EXITPROOF performs **independent exit-state verification**: it proves how much exposure remains, not merely whether a stop order exists.
+Existing G2 finance projects (GlanceFi, CryptoGlance, Market Intel G2) show prices and paper portfolios. None verify whether a stop-loss actually protects the position. Open-source competitors like Open Broker Guardian check for the *presence* of a stop order but don't compare remaining order quantity against actual position size. WICK performs **independent exit-state verification**: it proves how much exposure remains, not merely whether a stop order exists.
 
 ## Tech stack
 
@@ -80,7 +80,7 @@ Existing G2 finance projects (GlanceFi, CryptoGlance, Market Intel G2) show pric
 pnpm install
 
 # Dev mode (uses mock Hyperliquid — deterministic, no credentials needed)
-FILLGUARD_MOCK=1 pnpm run dev
+WICK_MOCK=1 pnpm run dev
 
 # Open http://localhost:3000
 # Screen shows TRIGGERED_NOT_FILLED → tap CLOSE AT MARKET → shows FLAT_VERIFIED
@@ -96,7 +96,7 @@ pnpm run build
 
 | Variable | Purpose | Required |
 |----------|---------|----------|
-| `FILLGUARD_MOCK` | Set to `1` for deterministic mock mode | No (default: real) |
+| `WICK_MOCK` | Set to `1` for deterministic mock mode | No (default: real) |
 | `HYPERLIQUID_API_URL` | Hyperliquid API base URL | No (default: testnet) |
 | `HYPERLIQUID_PRIVATE_KEY` | API private key for signed exchange requests | No (needed for real trading) |
 | `HYPERLIQUID_WALLET_ADDRESS` | Wallet address for health checks | No |
@@ -126,13 +126,13 @@ pnpm run test
 ## Honesty
 
 - **Mock mode is always disclosed** — the screen shows MOCK vs LIVE badge
-- **Never trust API response alone** — after any recovery action, EXITPROOF re-fetches chain state and re-runs reconciliation before showing FLAT_VERIFIED
+- **Never trust API response alone** — after any recovery action, WICK re-fetches chain state and re-runs reconciliation before showing FLAT_VERIFIED
 - **No real funds, no autonomous risk-taking** — all actions require explicit user confirmation; demo uses Hyperliquid testnet with a trade-only API wallet
 - **No fabricated prices** — execution preview uses real order-book data
 
 ## Judging criteria alignment
 
-| Criterion | Weight | How EXITPROOF addresses it |
+| Criterion | Weight | How WICK addresses it |
 |-----------|--------|---------------------------|
 | Usefulness on G2 | 30% | Real-time exit-integrity monitoring on the glasses during live trading |
 | Read and write | 25% | Reads position/orders/book; writes market-close and cancel orders |

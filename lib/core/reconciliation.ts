@@ -1,7 +1,7 @@
 // lib/core/reconciliation — pure exit-integrity engine
 //
 // Compares the actual open position against its reduce-only exit orders.
-// Determines the definitive EXITPROOF state: UNPROTECTED, UNDER_COVERED,
+// Determines the definitive WICK state: UNPROTECTED, UNDER_COVERED,
 // TRIGGERED_NOT_FILLED, PARTIALLY_EXITED, FLAT_VERIFIED.
 // No I/O, no network, no time — pure function over ChainState.
 
@@ -109,7 +109,7 @@ export function computeCoverage(
 }
 
 /**
- * Reconcile a position against its exit orders and produce the EXITPROOF state.
+ * Reconcile a position against its exit orders and produce the WICK state.
  * Pure function — no network, no side effects.
  */
 export function reconcile(

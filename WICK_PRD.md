@@ -1,6 +1,6 @@
-# EXITPROOF — Product Requirements Document
+# WICK — Product Requirements Document
 
-**Project:** EXITPROOF — Hyperliquid testnet exit-integrity companion for Even Realities G2
+**Project:** WICK — Hyperliquid testnet exit-integrity companion for Even Realities G2
 **Hackathon:** Even Realities × TVM Ventures × Daos Hub — Heads Up Hackathon
 **Deadline:** November 29, 2026, 19:59 UTC
 **Track:** Crypto & DeFi
@@ -16,13 +16,13 @@
 
 **The insight:** Trading interfaces can show a protective order while the position remains materially exposed. The gap between "stop exists" and "exit actually protects" is invisible in standard interfaces.
 
-**Competitive differentiation:** Existing G2 finance projects (GlanceFi, CryptoGlance, Market Intel G2, MarketGlimpse) show prices, alerts, and paper portfolios. None verify whether a stop-loss actually protects the position. Open Broker Guardian checks for the *presence* of a stop but doesn't compare remaining order quantity against actual position size. EXITPROOF performs **independent exit-state verification**: it proves how much exposure remains.
+**Competitive differentiation:** Existing G2 finance projects (GlanceFi, CryptoGlance, Market Intel G2, MarketGlimpse) show prices, alerts, and paper portfolios. None verify whether a stop-loss actually protects the position. Open Broker Guardian checks for the *presence* of a stop but doesn't compare remaining order quantity against actual position size. WICK performs **independent exit-state verification**: it proves how much exposure remains.
 
 ---
 
 ## 2. Product
 
-EXITPROOF is a live position-integrity companion for Hyperliquid traders on Even Realities G2 (576 × 288 monochrome display). It reconciles four things:
+WICK is a live position-integrity companion for Hyperliquid traders on Even Realities G2 (576 × 288 monochrome display). It reconciles four things:
 
 1. The actual position from Hyperliquid testnet
 2. The remaining size of reduce-only exit orders
@@ -47,11 +47,11 @@ No LLM decides safety. Deterministic reconciliation decides.
 
 1. Trader has ETH long position with stop-loss on Hyperliquid testnet
 2. Market moves past stop limit; stop triggers but doesn't fill
-3. EXITPROOF detects: **TRIGGERED_NOT_FILLED — 0.30 ETH exposure remains**
+3. WICK detects: **TRIGGERED_NOT_FILLED — 0.30 ETH exposure remains**
 4. G2 displays: position, covered size, remaining exposure, execution preview
 5. Trader taps **CLOSE AT MARKET** (or **KEEP LIMIT**)
-6. EXITPROOF executes the approved action on Hyperliquid testnet
-7. EXITPROOF re-fetches chain state to verify the position is closed
+6. WICK executes the approved action on Hyperliquid testnet
+7. WICK re-fetches chain state to verify the position is closed
 8. G2 displays: **FLAT_VERIFIED**
 
 ---
@@ -75,7 +75,7 @@ No LLM decides safety. Deterministic reconciliation decides.
 
 ## 5. Definition of done
 
-- [ ] Dev server starts with `FILLGUARD_MOCK=1 pnpm run dev`
+- [ ] Dev server starts with `WICK_MOCK=1 pnpm run dev`
 - [ ] `/api/health` returns `{ ok: true, mode: "mock" }`
 - [ ] `/api/reconcile` returns exit state for testnet address
 - [ ] `/api/recover` executes approved action and verifies on chain
@@ -104,7 +104,7 @@ No LLM decides safety. Deterministic reconciliation decides.
 
 ## 7. Judging criteria alignment
 
-| Criterion | Weight | How EXITPROOF addresses it |
+| Criterion | Weight | How WICK addresses it |
 |-----------|--------|---------------------------|
 | Usefulness on G2 | 30% | Real-time exit-integrity monitoring on glasses during live trading |
 | Read and write | 25% | Reads position/orders/book; writes market-close/cancel orders |

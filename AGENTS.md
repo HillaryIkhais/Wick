@@ -1,12 +1,12 @@
-# AGENTS.md — EXITPROOF
+# AGENTS.md — WICK
 
 ## Project
-EXITPROOF — Hyperliquid testnet exit-integrity companion for Even Realities G2 hackathon.
+WICK — Hyperliquid testnet exit-integrity companion for Even Realities G2 hackathon.
 Deadline: November 29, 2026, 19:59 UTC.
 Track: Crypto & DeFi · Prize target: $1,250 USDT (1st place).
 
 ## Core idea
-A stop-loss is not proof that you exited. EXITPROOF reconciles the actual position against its reduce-only exit orders and determines one definitive state:
+A stop-loss is not proof that you exited. WICK reconciles the actual position against its reduce-only exit orders and determines one definitive state:
 - UNPROTECTED, UNDER_COVERED, TRIGGERED_NOT_FILLED, PARTIALLY_EXITED, FLAT_VERIFIED
 
 No LLM decides safety. Deterministic reconciliation decides.
@@ -42,7 +42,7 @@ lib/gateway/      Hyperliquid testnet API client (reads + writes + mock)
 ## Commands
 ```
 pnpm install          # Install dependencies
-FILLGUARD_MOCK=1 pnpm run dev   # Start dev server (deterministic demo mode)
+WICK_MOCK=1 pnpm run dev   # Start dev server (deterministic demo mode)
 pnpm run build        # Production build
 pnpm run test         # Run 20 unit tests
 ```
@@ -52,7 +52,7 @@ pnpm run test         # Run 20 unit tests
 - Info endpoint: POST /info (no signing needed for reads)
 - Exchange endpoint: POST /exchange (requires signed API requests)
 - Set `HYPERLIQUID_PRIVATE_KEY` env var for real trading
-- Set `FILLGUARD_MOCK=1` for deterministic demo mode
+- Set `WICK_MOCK=1` for deterministic demo mode
 
 ## G2 display constraints
 - 576 × 288 pixels, monochrome

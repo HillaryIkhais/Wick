@@ -1,7 +1,7 @@
 // lib/gateway/hyperliquid — Hyperliquid testnet API client
 //
 // Real implementation talks to api.hyperliquid-testnet.xyz.
-// Mock mode (FILLGUARD_MOCK=1) returns deterministic fixtures — never silently.
+// Mock mode (WICK_MOCK=1) returns deterministic fixtures — never silently.
 // The mode is always surfaced in the UI so judges know what's real.
 
 import type {

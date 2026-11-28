@@ -5,8 +5,8 @@
 ## Mode disclosure
 
 The G2 screen always shows a **MOCK** or **LIVE** badge in the header:
-- `FILLGUARD_MOCK=1` → MOCK (deterministic fixtures, no network to Hyperliquid)
-- `FILLGUARD_MOCK` unset → LIVE (real Hyperliquid testnet API calls)
+- `WICK_MOCK=1` → MOCK (deterministic fixtures, no network to Hyperliquid)
+- `WICK_MOCK` unset → LIVE (real Hyperliquid testnet API calls)
 
 ## What is mock (demo mode only)
 

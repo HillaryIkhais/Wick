@@ -1,8 +1,8 @@
 {
-  "name": "fillguard",
+  "name": "wick",
   "version": "0.1.0",
   "private": true,
-  "description": "FILLGUARD — Hyperliquid testnet companion that catches positions silently left without stop-loss protection on Even Realities G2",
+  "description": "WICK — Hyperliquid testnet companion that catches positions silently left without stop-loss protection on Even Realities G2",
   "scripts": {
     "dev": "next dev",
     "build": "next build",

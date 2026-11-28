@@ -21,7 +21,7 @@ export async function POST(req: NextRequest) {
       apiUrl: process.env.HYPERLIQUID_API_URL ?? "https://api.hyperliquid-testnet.xyz",
       walletAddress: user,
       privateKey: process.env.HYPERLIQUID_PRIVATE_KEY,
-      mockMode: process.env.FILLGUARD_MOCK === "1",
+      mockMode: process.env.WICK_MOCK === "1",
       requestTimeoutMs: 10000,
     });
 
@@ -65,7 +65,7 @@ export async function POST(req: NextRequest) {
         {
           ...detection,
           executionPreview,
-          mockMode: process.env.FILLGUARD_MOCK === "1",
+          mockMode: process.env.WICK_MOCK === "1",
         },
         (_, value) =>
           typeof value === "bigint" ? value.toString() : value,
