@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>WICK Product Demo</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body {
+    width: 100vw; height: 100vh; overflow: hidden;
+    background: #000000;
+    font-family: 'Courier New', monospace;
+  }
+  canvas { display: block; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script>
+  const W = 1920, H = 1080;
+  const c = document.getElementById('c');
+  c.width = W; c.height = H;
+  const ctx = c.getContext('2d');
+
+  // Scene definitions with timing
+  const SCENES = [
+    { name: 'hook', start: 0, end: 10, description: 'A stop-loss is not proof you exited' },
+    { name: 'problem', start: 10, end: 22, description: 'Stop-limit orders trigger and never fill' },
+    { name: 'intro', start: 22, end: 32, description: 'WICK - Exit integrity for Hyperliquid' },
+    { name: 'app', start: 32, end: 78, description: 'Real WICK app showing TRIGGERED_NOT_FILLED -> FLAT_VERIFIED' },
+    { name: 'verification', start: 78, end: 95, description: 'Position verified as closed' },
+    { name: 'close', start: 95, end: 104, description: 'WICK proves it' }
+  ];
+
+  function drawHook(ctx, t) {
+    ctx.fillStyle = '#000000';
+    ctx.fillRect(0, 0, W, H);
+    
+    ctx.fillStyle = '#ff003c';
+    ctx.font = '80px "Courier New", monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText('A STOP-LOSS', W/2, H/2);
+    
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '48px "Courier New", monospace';
+    ctx.fillText('IS NOT PROOF YOU EXITED', W/2, H/2 + 80);
+    
+    // Wick/crosshairs motif
+    ctx.strokeStyle = '#ff003c';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(W/2 - 100, H/2 - 50);
+    ctx.lineTo(W/2 + 100, H/2 + 50);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(W/2 - 100, H/2 + 50);
+    ctx.lineTo(W/2 + 100, H/2 - 50);
+    ctx.stroke();
+  }
+
+  function drawProblem(ctx, t) {
+    ctx.fillStyle = '#000000';
+    ctx.fillRect(0, 0, W, H);
+    
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '72px "Courier New", monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText('THE PROBLEM', W/2, 150);
+    
+    // Stats
+    ctx.fillStyle = '#ff003c';
+    ctx.font = '120px "Courier New", monospace';
+    ctx.fillText('526', W/3, H/2);
+    
+    ctx.fillStyle = '#00e5ff';  
+    ctx.font = '48px "Courier New", monospace';
+    ctx.fillText('ORDERS ANALYZED', W/3, H/2 + 80);
+    
+    ctx.fillStyle = '#ff003c';
+    ctx.font = '120px "Courier New", monospace';
+    ctx.fillText('13%', 2*W/3, H/2);
+    
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '48px "Courier New", monospace';
+    ctx.fillText('FILLED < 1 SECOND', 2*W/3, H/2 + 80);
+    
+    // Warning triangle
+    ctx.fillStyle = '#ff003c';
+    ctx.beginPath();
+    ctx.moveTo(W/2, H*0.8);
+    ctx.lineTo(W/2 - 60, H*0.7);
+    ctx.lineTo(W/2 + 60, H*0.7);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  function drawIntro(ctx, t) {
+    ctx.fillStyle = '#000000';
+    ctx.fillRect(0, 0, W, H);
+    
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '120px "Courier New", monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText('WICK', W/2, H/2 - 60);
+    
+    ctx.fillStyle = '#ff003c';
+    ctx.font = '48px "Courier New", monospace';
+    ctx.fillText('EXIT INTEGRITY FOR HYPERLIQUID', W/2, H/2 + 40);
+  }
+
+  function drawApp(ctx, t) {
+    ctx.fillStyle = '#000000';
+    ctx.fillRect(0, 0, W, H);
+    
+    // G2 screen representation
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 4;
+    ctx.strokeRect(W/4 - 150, H/2 - 150, 400, 300);
+    
+    // Content inside G2 screen
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '24px "Courier New", monospace';
+    ctx.textAlign = 'left';
+    
+    ctx.fillText('WICK · HYPERLIQUID TESTNET', W/4 - 140, H/2 - 120);
+    ctx.fillText('---', W/4 - 140, H/2 - 90);
+    ctx.fillText('STATE: TRIGGERED_NOT_FILLED', W/4 - 140, H/2 - 60);
+    ctx.fillText('COIN: ETH', W/4 - 140, H/2 - 35);
+    ctx.fillText('POSITION: 2.00 ETH', W/4 - 140, H/2 - 10);
+    ctx.fillText('ENTRY: 3600', W/4 - 140, H/2 + 15);
+    ctx.fillText('COVERED: 0.00 ETH', W/4 - 140, H/2 + 40);
+    ctx.fillText('EXPOSURE: 2.00 ETH', W/4 - 140, H/2 + 65);
+    
+    // Preview
+    ctx.fillStyle = '#ff003c';
+    ctx.font = '28px "Courier New", monospace';
+    ctx.fillText('PREVIEW: CLOSE @ 2998.50', W/4 - 140, H/2 + 110);
+    
+    // Buttons
+    ctx.fillStyle = '#ff003c';
+    ctx.fillRect(W/4 - 140, H/2 + 150, 180, 50);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '24px "Courier New", monospace';
+    ctx.fillText('CLOSE AT MARKET', W/4 - 130, H/2 + 180);
+    
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(W/4 + 80, H/2 + 150, 140, 50);
+    ctx.fillStyle = '#000000';
+    ctx.fillText('KEEP LIMIT', W/4 + 100, H/2 + 180);
+  }
+
+  function drawVerification(ctx, t) {
+    ctx.fillStyle = '#000000';
+    ctx.fillRect(0, 0, W, H);
+    
+    ctx.fillStyle = '#00e5ff';
+    ctx.font = '100px "Courier New", monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText('FLAT VERIFIED', W/2, H/2);
+    
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '36px "Courier New", monospace';
+    ctx.fillText('Position closed on exchange', W/2, H/2 + 70);
+    
+    // Checkmark
+    ctx.strokeStyle = '#000000';
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.moveTo(W/2 - 50, H/2 + 20);
+    ctx.lineTo(W/2 - 20, H/2 + 50);
+    ctx.lineTo(W/2 + 40, H/2 - 20);
+    ctx.stroke();
+  }
+
+  function drawClose(ctx, t) {
+    ctx.fillStyle = '#000000';
+    ctx.fillRect(0, 0, W, H);
+    
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '96px "Courier New", monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText('WICK', W/2, H/2 - 40);
+    
+    ctx.fillStyle = '#ff003c';
+    ctx.font = '48px "Courier New", monospace';
+    ctx.fillText('A STOP-LOSS IS NOT PROOF YOU EXITED', W/2, H/2 + 30);
+    
+    ctx.fillStyle = '#00e5ff';
+    ctx.font = '64px "Courier New", monospace';
+    ctx.fillText('WICK PROVES IT', W/2, H/2 + 100);
+  }
+
+  function draw(ctx, t) {
+    ctx.clearRect(0, 0, W, H);
+    
+    for (const scene of SCENES) {
+      if (t >= scene.start && t < scene.end) {
+        const progress = (t - scene.start) / (scene.end - scene.start);
+        
+        if (scene.name === 'hook') drawHook(ctx, t);
+        else if (scene.name === 'problem') drawProblem(ctx, t);
+        else if (scene.name === 'intro') drawIntro(ctx, t);
+        else if (scene.name === 'app') drawApp(ctx, t);
+        else if (scene.name === 'verification') drawVerification(ctx, t);
+        else if (scene.name === 'close') drawClose(ctx, t);
+        return;
+      }
+    }
+  }
+
+  // Main loop
+  let start = null;
+  function animate(timestamp) {
+    if (!start) start = timestamp;
+    const t = (timestamp - start) / 1000;
+    
+    draw(ctx, t);
+    
+    if (t < 104) {
+      requestAnimationFrame(animate);
+    }
+  }
+
+  window.ready = true;
+  window.seek = function(t) {
+    draw(ctx, t);
+  };
+  
+  // Start animation
+  requestAnimationFrame(animate);
+</script>
+</body>
+</html>

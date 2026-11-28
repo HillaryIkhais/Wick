@@ -18,7 +18,18 @@ There's a second failure: if an entry order partially fills and the trader cance
 
 ## What WICK does
 
-WICK runs on the Even Realities G2 glasses (576 × 288 monochrome display) and reconciles four things:
+## Implementation Status
+
+**Prototype State:** The core reconciliation engine and Hyperliquid gateway are fully implemented. The Even Hub SDK integration is designed and the UI is styled for G2 (576 × 288 monochrome), but the complete G2 bridge integration requires the official `@evenrealities/even_hub_sdk` package which is not included in this prototype build.
+
+**Hyperliquid Testnet Integration:** The gateway supports real testnet API calls. Set `WICK_MOCK=1` for deterministic demo mode. Real mode requires `HYPERLIQUID_PRIVATE_KEY` and `HYPERLIQUID_WALLET_ADDRESS` environment variables.
+
+**Demo Video:** Shows mock-mode workflow illustrating the product concept. The actual G2 integration would require:
+1. `@evenrealities/even_hub_sdk` in dependencies
+2. Temple gesture handling for user confirmation
+3. G2 display rendering via Even Hub bridge
+
+WICK reconciles four things:
 
 1. The **actual position** from Hyperliquid testnet
 2. The **remaining size** of reduce-only exit orders
