@@ -1,13 +1,14 @@
 import { describe, it, expect } from "vitest";
 import {
   reconcile,
-  detectPartialFillFailure,
-  computeFilledSize,
-  findStopLossOrders,
+  detectTriggeredNotFilled,
+  categorizeExitOrders,
+  computeCoverage,
   positionSide,
 } from "../reconciliation";
-import { detectProtectionState, verifyProtectionOnChain } from "../detection";
+import { computeExecutionPreview } from "../detection";
 import type { ChainState } from "../../protocol/types";
+import { EXIT_STATE } from "../../protocol/constants";
 
 const makePosition = (overrides: Partial<{
   coin: string;
@@ -20,30 +21,12 @@ const makePosition = (overrides: Partial<{
   coin: overrides.coin ?? "ETH",
   entryPx: BigInt(overrides.entryPx ?? "3000"),
   leverage: overrides.leverage ?? 5,
-  positionValue: BigInt(overrides.positionValue ?? "100000000000"), // 0.1 ETH at 3000 = 300M wei? Actually this is in USD terms
+  positionValue: BigInt(overrides.positionValue ?? "100000000000"),
   unrealizedPnl: BigInt(overrides.unrealizedPnl ?? "0"),
   marginUsed: BigInt(overrides.marginUsed ?? "0"),
 });
 
-const makeFill = (overrides: Partial<{
-  coin: string;
-  px: string;
-  sz: string;
-  side: "buy" | "sell";
-  time: number;
-  tid: number;
-  hash: string;
-}> = {}) => ({
-  coin: overrides.coin ?? "ETH",
-  px: BigInt(overrides.px ?? "3000"),
-  sz: BigInt(overrides.sz ?? "50000000000"),
-  side: overrides.side ?? "buy",
-  time: overrides.time ?? Date.now(),
-  tid: overrides.tid ?? 1,
-  hash: overrides.hash ?? "0xhash",
-});
-
-const makeOrder = (overrides: Partial<{
+const makeExitOrder = (overrides: Partial<{
   coin: string;
   orderId: number;
   side: "buy" | "sell";
@@ -54,20 +37,44 @@ const makeOrder = (overrides: Partial<{
   isTrigger?: boolean;
   triggerPx?: string;
   origSz: string;
+  remainingSz?: string;
 }> = {}) => ({
   coin: overrides.coin ?? "ETH",
   orderId: overrides.orderId ?? 1,
   side: overrides.side ?? "sell",
   px: BigInt(overrides.px ?? "2800"),
-  sz: BigInt(overrides.sz ?? "50000000000"),
+  sz: BigInt(overrides.sz ?? "100000000000"),
   status: overrides.status ?? "open",
   reduceOnly: overrides.reduceOnly ?? true,
-  isTrigger: overrides.isTrigger ?? true,
+  isTrigger: overrides.isTrigger ?? false,
   triggerPx: overrides.triggerPx ? BigInt(overrides.triggerPx) : undefined,
   origSz: BigInt(overrides.origSz ?? "100000000000"),
+  remainingSz: overrides.remainingSz ? BigInt(overrides.remainingSz) : undefined,
 });
 
-describe("reconciliation engine", () => {
+const makeL2Book = (overrides: Partial<{
+  coin: string;
+  midPx: string;
+}> = {}) => {
+  const mid = BigInt(overrides.midPx ?? "3000");
+  const bidLevels = Array.from({ length: 10 }, (_, i) => ({
+    px: mid - BigInt(i + 1) * 1n, // 0.001 USD decrements at 3000 USD
+    sz: BigInt("50000000000"),
+    n: i + 1,
+  }));
+  const askLevels = Array.from({ length: 10 }, (_, i) => ({
+    px: mid + BigInt(i + 1) * 1n,
+    sz: BigInt("50000000000"),
+    n: i + 1,
+  }));
+  return {
+    coin: overrides.coin ?? "ETH",
+    time: Date.now(),
+    levels: [{ bidLevels, askLevels }],
+  };
+};
+
+describe("EXITPROOF reconciliation engine", () => {
   describe("positionSide", () => {
     it("returns buy for positive position value", () => {
       expect(positionSide({ positionValue: 100n })).toBe("buy");
@@ -78,169 +85,239 @@ describe("reconciliation engine", () => {
     });
   });
 
-  describe("computeFilledSize", () => {
-    it("sums fills for matching coin and side", () => {
-      const fills = [
-        makeFill({ sz: "50000000000", side: "buy" }),
-        makeFill({ sz: "30000000000", side: "buy" }),
-        makeFill({ sz: "100000000000", side: "sell" }),
+  describe("categorizeExitOrders", () => {
+    it("categorizes armed orders correctly", () => {
+      const orders = [
+        makeExitOrder({ status: "open", isTrigger: false, remainingSz: "100000000000" }),
       ];
-      expect(computeFilledSize(fills, "ETH", "buy")).toBe(80000000000n);
+      const { armed, triggeredResting, partiallyFilled, filled, cancelled } =
+        categorizeExitOrders(orders);
+      expect(armed).toHaveLength(1);
+      expect(triggeredResting).toHaveLength(0);
+      expect(partiallyFilled).toHaveLength(0);
+      expect(filled).toHaveLength(0);
+      expect(cancelled).toHaveLength(0);
     });
 
-    it("ignores fills for different coin", () => {
-      const fills = [
-        makeFill({ coin: "BTC", sz: "50000000000", side: "buy" }),
-        makeFill({ coin: "ETH", sz: "30000000000", side: "buy" }),
+    it("categorizes triggered resting orders", () => {
+      const orders = [
+        makeExitOrder({ status: "open", isTrigger: true, remainingSz: "100000000000" }),
       ];
-      expect(computeFilledSize(fills, "ETH", "buy")).toBe(30000000000n);
+      const { triggeredResting, armed } = categorizeExitOrders(orders);
+      expect(triggeredResting).toHaveLength(1);
+      expect(armed).toHaveLength(0);
+    });
+
+    it("categorizes filled orders", () => {
+      const orders = [
+        makeExitOrder({ status: "filled" }),
+      ];
+      const { filled } = categorizeExitOrders(orders);
+      expect(filled).toHaveLength(1);
+    });
+
+    it("categorizes cancelled orders", () => {
+      const orders = [
+        makeExitOrder({ status: "cancelled" }),
+      ];
+      const { cancelled } = categorizeExitOrders(orders);
+      expect(cancelled).toHaveLength(1);
+    });
+
+    it("categorizes partially filled orders", () => {
+      const orders = [
+        makeExitOrder({ status: "open", isTrigger: false, origSz: "100000000000", remainingSz: "40000000000" }),
+      ];
+      const { partiallyFilled } = categorizeExitOrders(orders);
+      expect(partiallyFilled).toHaveLength(1);
     });
   });
 
-  describe("findStopLossOrders", () => {
-    it("finds reduce-only stop orders opposite to position side", () => {
-      const orders = [
-        makeOrder({ side: "sell", reduceOnly: true, isTrigger: true }),
-        makeOrder({ side: "buy", reduceOnly: true, isTrigger: true }),
-        makeOrder({ side: "sell", reduceOnly: false, isTrigger: true }),
-        makeOrder({ side: "sell", reduceOnly: true, isTrigger: false }),
-      ];
-      const stops = findStopLossOrders(orders, "ETH", "buy");
-      expect(stops).toHaveLength(1);
-      expect(stops[0].orderId).toBe(1);
-    });
-
-    it("excludes cancelled orders", () => {
-      const orders = [
-        makeOrder({ orderId: 1, status: "open", reduceOnly: true, isTrigger: true }),
-        makeOrder({ orderId: 2, status: "cancelled", reduceOnly: true, isTrigger: true }),
-      ];
-      const stops = findStopLossOrders(orders, "ETH", "buy");
-      expect(stops).toHaveLength(1);
-      expect(stops[0].orderId).toBe(1);
+  describe("computeCoverage", () => {
+    it("sums coverage from armed and partially filled orders", () => {
+      const categorized = categorizeExitOrders([
+        makeExitOrder({ status: "open", isTrigger: false, remainingSz: "100000000000" }),
+        makeExitOrder({ status: "open", isTrigger: false, origSz: "100000000000", remainingSz: "40000000000" }),
+        makeExitOrder({ status: "open", isTrigger: true, remainingSz: "100000000000" }), // triggered — NOT covered
+        makeExitOrder({ status: "filled" }), // already reflected in position
+        makeExitOrder({ status: "cancelled" }), // not covered
+      ]);
+      expect(computeCoverage(categorized)).toBe(140000000000n);
     });
   });
 
-  describe("reconcile", () => {
-    it("returns UNKNOWN when no position exists", () => {
-      const state: ChainState = { position: null, fills: [], openOrders: [] };
-      const { status } = reconcile(state, "ETH");
-      expect(status.state).toBe("UNKNOWN");
-      expect(status.missingProtection).toBe(false);
+  describe("reconcile — FLAT_VERIFIED", () => {
+    it("returns FLAT_VERIFIED when no position exists", () => {
+      const state: ChainState = { position: null, fills: [], openOrders: [], orderBook: null };
+      const { state: exitState } = reconcile(state, "ETH");
+      expect(exitState).toBe(EXIT_STATE.FLAT_VERIFIED);
     });
 
-    it("returns PROTECTED when stop covers full position", () => {
+    it("returns FLAT_VERIFIED when position size is zero", () => {
       const state: ChainState = {
-        position: makePosition({ positionValue: "100000000000" }),
+        position: makePosition({ positionValue: "0" }),
         fills: [],
-        openOrders: [
-          makeOrder({ sz: "100000000000", reduceOnly: true, isTrigger: true }),
-        ],
+        openOrders: [],
+        orderBook: null,
       };
-      const { status, gap } = reconcile(state, "ETH");
-      expect(status.state).toBe("PROTECTED");
-      expect(status.missingProtection).toBe(false);
-      expect(gap).toBeNull();
+      const { state: exitState } = reconcile(state, "ETH");
+      expect(exitState).toBe(EXIT_STATE.FLAT_VERIFIED);
     });
+  });
 
-    it("returns UNPROTECTED when no stop-loss exists", () => {
+  describe("reconcile — UNPROTECTED", () => {
+    it("returns UNPROTECTED when no exit orders exist", () => {
       const state: ChainState = {
         position: makePosition({ positionValue: "100000000000" }),
         fills: [],
         openOrders: [],
+        orderBook: null,
       };
-      const { status, gap } = reconcile(state, "ETH");
-      expect(status.state).toBe("UNPROTECTED");
-      expect(status.missingProtection).toBe(true);
-      expect(gap?.hasStop).toBe(false);
-      expect(gap?.gapSize).toBe(100000000000n);
+      const { state: exitState, gap } = reconcile(state, "ETH");
+      expect(exitState).toBe(EXIT_STATE.UNPROTECTED);
+      expect(gap?.remainingExposure).toBe(100000000000n);
+      expect(gap?.exitOrderCount).toBe(0);
     });
 
-    it("returns UNPROTECTED when stop is undersized", () => {
+    it("returns UNPROTECTED when all exits are cancelled", () => {
       const state: ChainState = {
         position: makePosition({ positionValue: "100000000000" }),
         fills: [],
         openOrders: [
-          makeOrder({ sz: "40000000000", reduceOnly: true, isTrigger: true }),
+          makeExitOrder({ status: "cancelled" }),
         ],
+        orderBook: null,
       };
-      const { status, gap } = reconcile(state, "ETH");
-      expect(status.state).toBe("UNPROTECTED");
-      expect(status.missingProtection).toBe(true);
-      expect(gap?.gapSize).toBe(60000000000n);
+      const { state: exitState } = reconcile(state, "ETH");
+      expect(exitState).toBe(EXIT_STATE.UNPROTECTED);
+    });
+  });
+
+  describe("reconcile — TRIGGERED_NOT_FILLED", () => {
+    it("detects triggered-but-unfilled stop", () => {
+      const state: ChainState = {
+        position: makePosition({ positionValue: "100000000000" }),
+        fills: [],
+        openOrders: [
+          makeExitOrder({ status: "open", isTrigger: true, remainingSz: "100000000000" }),
+        ],
+        orderBook: null,
+      };
+      const { state: exitState } = reconcile(state, "ETH");
+      expect(exitState).toBe(EXIT_STATE.TRIGGERED_NOT_FILLED);
     });
 
-    it("detects partial-fill failure: position open, no stops, fills exist", () => {
+    it("detectTriggeredNotFilled returns evidence", () => {
       const state: ChainState = {
-        position: makePosition({ positionValue: "60000000000" }),
-        fills: [makeFill({ sz: "60000000000", side: "buy" })],
-        openOrders: [],
+        position: makePosition({ positionValue: "100000000000" }),
+        fills: [],
+        openOrders: [
+          makeExitOrder({ status: "open", isTrigger: true, remainingSz: "100000000000" }),
+        ],
+        orderBook: null,
       };
-      const result = detectPartialFillFailure(state, "ETH");
+      const result = detectTriggeredNotFilled(state, "ETH");
       expect(result?.detected).toBe(true);
-      expect(result?.evidence.reason).toContain("no stop-loss orders exist");
-    });
-
-    it("does NOT detect partial-fill failure when stops still exist", () => {
-      const state: ChainState = {
-        position: makePosition({ positionValue: "60000000000" }),
-        fills: [makeFill({ sz: "60000000000", side: "buy" })],
-        openOrders: [makeOrder({ sz: "60000000000", reduceOnly: true, isTrigger: true })],
-      };
-      const result = detectPartialFillFailure(state, "ETH");
-      expect(result).toBeNull();
-    });
-
-    it("detectProtectionState combines reconcile and partial-fill detection", () => {
-      const state: ChainState = {
-        position: makePosition({ positionValue: "60000000000" }),
-        fills: [makeFill({ sz: "60000000000", side: "buy" })],
-        openOrders: [],
-      };
-      const result = detectProtectionState(state, "ETH");
-      expect(result.state).toBe("UNPROTECTED");
-      expect(result.missingProtection).toBe(true);
-      expect(result.partialFillFailure?.detected).toBe(true);
+      expect(result?.evidence.reason).toContain("triggered");
     });
   });
 
-  describe("verifyProtectionOnChain", () => {
-    it("verifies when a matching stop exists", () => {
+  describe("reconcile — UNDER_COVERED", () => {
+    it("detects under-covered position", () => {
       const state: ChainState = {
         position: makePosition({ positionValue: "100000000000" }),
         fills: [],
         openOrders: [
-          makeOrder({
-            sz: "100000000000",
-            reduceOnly: true,
-            isTrigger: true,
-            triggerPx: "2800",
-          }),
+          makeExitOrder({ status: "open", isTrigger: false }),
         ],
+        orderBook: null,
       };
-      const result = verifyProtectionOnChain(
-        state,
-        "ETH",
-        BigInt("2800"),
-        BigInt("100000000000"),
-      );
-      expect(result.verified).toBe(true);
+      const { state: exitState, gap } = reconcile(state, "ETH");
+      expect(exitState).toBe(EXIT_STATE.UNDER_COVERED);
+      expect(gap?.totalCoveredSz).toBe(100000000000n);
+      expect(gap?.remainingExposure).toBe(0n);
     });
+  });
 
-    it("fails verification when no matching stop exists", () => {
+  describe("reconcile — PARTIALLY_EXITED", () => {
+    it("detects partially exited with triggered stop", () => {
       const state: ChainState = {
         position: makePosition({ positionValue: "100000000000" }),
         fills: [],
-        openOrders: [],
+        openOrders: [
+          makeExitOrder({ status: "open", isTrigger: false, remainingSz: "40000000000" }),
+          makeExitOrder({ status: "open", isTrigger: true, remainingSz: "40000000000" }),
+        ],
+        orderBook: null,
       };
-      const result = verifyProtectionOnChain(
-        state,
+      const { state: exitState } = reconcile(state, "ETH");
+      expect(exitState).toBe(EXIT_STATE.PARTIALLY_EXITED);
+    });
+
+    it("detects partially exited with partially filled order", () => {
+      const state: ChainState = {
+        position: makePosition({ positionValue: "100000000000" }),
+        fills: [],
+        openOrders: [
+          makeExitOrder({ status: "open", isTrigger: false, origSz: "100000000000", remainingSz: "40000000000" }),
+        ],
+        orderBook: null,
+      };
+      const { state: exitState } = reconcile(state, "ETH");
+      expect(exitState).toBe(EXIT_STATE.PARTIALLY_EXITED);
+    });
+  });
+
+  describe("computeExecutionPreview", () => {
+    it("recommends close_at_market when within slippage", () => {
+      const chainState: ChainState = {
+        position: makePosition({ positionValue: "60000000000" }),
+        fills: [],
+        openOrders: [],
+        orderBook: makeL2Book({ midPx: "3000" }),
+      };
+      const preview = computeExecutionPreview(
+        chainState,
         "ETH",
-        BigInt("2800"),
-        BigInt("100000000000"),
+        BigInt("50000000000"), // 1 level worth
+        BigInt("500"), // 0.05% max slippage
       );
-      expect(result.verified).toBe(false);
-      expect(result.evidence.reason).toContain("No reduce-only stop-loss");
+      expect(preview).not.toBeNull();
+      expect(preview?.recommendedAction).toBe("close_at_market");
+      expect(preview?.withinSlippage).toBe(true);
+    });
+
+    it("recommends keep_limit when slippage exceeded", () => {
+      const chainState: ChainState = {
+        position: makePosition({ positionValue: "60000000000" }),
+        fills: [],
+        openOrders: [],
+        orderBook: makeL2Book({ midPx: "3000" }),
+      };
+      const preview = computeExecutionPreview(
+        chainState,
+        "ETH",
+        BigInt("50000000000"),
+        BigInt("1"), // 0.0001% — impossibly tight
+      );
+      expect(preview).not.toBeNull();
+      expect(preview?.withinSlippage).toBe(false);
+    });
+
+    it("returns null when no position", () => {
+      const chainState: ChainState = {
+        position: null,
+        fills: [],
+        openOrders: [],
+        orderBook: makeL2Book(),
+      };
+      const preview = computeExecutionPreview(
+        chainState,
+        "ETH",
+        BigInt("60000000000"),
+        BigInt("500"),
+      );
+      expect(preview).toBeNull();
     });
   });
 });

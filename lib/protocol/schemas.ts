@@ -47,18 +47,80 @@ export const OpenOrderSchema = z.object({
 
 export type OpenOrder = z.infer<typeof OpenOrderSchema>;
 
-export const ProtectionStatusSchema = z.object({
+export const L2BookEntrySchema = z.object({
+  px: z.string().transform((val) => BigInt(val)),
+  sz: z.string().transform((val) => BigInt(val)),
+  n: z.number(),
+});
+
+export type L2BookEntry = z.infer<typeof L2BookEntrySchema>;
+
+export const L2BookSchema = z.object({
   coin: z.string(),
-  state: z.enum(["PROTECTED", "UNPROTECTED", "VERIFYING", "UNKNOWN"]),
-  positionSize: z.string(),
-  entryPx: z.string(),
-  stopPx: z.string().optional(),
-  stopOrderId: z.number().optional(),
-  stopSize: z.string().optional(),
+  time: z.number(),
+  levels: z.array(
+    z.object({
+      bidLevels: z.array(L2BookEntrySchema),
+      askLevels: z.array(L2BookEntrySchema),
+    }),
+  ),
+});
+
+export type L2Book = z.infer<typeof L2BookSchema>;
+
+export const ExitStateSchema = z.enum([
+  "UNPROTECTED",
+  "UNDER_COVERED",
+  "TRIGGERED_NOT_FILLED",
+  "PARTIALLY_EXITED",
+  "FLAT_VERIFIED",
+]);
+
+export type ExitState = z.infer<typeof ExitStateSchema>;
+
+export const ExitOrderInfoSchema = z.object({
+  orderId: z.number(),
+  side: z.enum(["buy", "sell"]),
+  px: z.string().transform((val) => BigInt(val)),
+  sz: z.string().transform((val) => BigInt(val)),
+  remainingSz: z.string().transform((val) => BigInt(val)),
+  status: z.enum([
+    "armed",
+    "triggered",
+    "partially_filled",
+    "cancelled",
+    "filled",
+  ]),
+  reduceOnly: z.boolean(),
+  isTrigger: z.boolean().optional(),
+  triggerPx: z.string().optional().transform((val) => (val ? BigInt(val) : undefined)),
+  origSz: z.string().transform((val) => BigInt(val)),
+});
+
+export type ExitOrderInfo = z.infer<typeof ExitOrderInfoSchema>;
+
+export const ExitReconciliationSchema = z.object({
+  coin: z.string(),
+  state: ExitStateSchema,
+  positionSize: z.string().transform((val) => BigInt(val)),
+  entryPx: z.string().transform((val) => BigInt(val)),
+  exitOrderCount: z.number(),
+  totalCoveredSz: z.string().transform((val) => BigInt(val)),
+  remainingExposure: z.string().transform((val) => BigInt(val)),
   isReduceOnly: z.boolean().optional(),
-  missingProtection: z.boolean(),
-  reason: z.string().optional(),
+  reason: z.string(),
+  exitOrders: z.array(ExitOrderInfoSchema),
+  orderBook: L2BookSchema.optional(),
+  executionPreview: z
+    .object({
+      recommendedAction: z.enum(["close_at_market", "keep_limit"]),
+      estFillPx: z.string().transform((val) => BigInt(val)),
+      estSlippage: z.string().transform((val) => BigInt(val)),
+      maxSlippage: z.string().transform((val) => BigInt(val)),
+      withinSlippage: z.boolean(),
+    })
+    .optional(),
   verifiedAt: z.number().optional(),
 });
 
-export type ProtectionStatus = z.infer<typeof ProtectionStatusSchema>;
+export type ExitReconciliation = z.infer<typeof ExitReconciliationSchema>;

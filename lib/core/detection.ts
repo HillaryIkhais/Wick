@@ -1,106 +1,218 @@
-// lib/core/detection — higher-level failure detection
+// lib/core/detection — exit-state verification and execution preview
 
-import type { ChainState, ProtectionGap } from "../protocol/types";
+import type {
+  ChainState,
+  ExitState,
+  RecoveryPreview,
+  RecoveryResult,
+} from "../protocol/types";
 import {
+  categorizeExitOrders,
+  computeCoverage,
+  findExitOrders,
+  detectTriggeredNotFilled,
   reconcile,
-  detectPartialFillFailure,
-  findStopLossOrders,
   positionSide,
 } from "./reconciliation";
+import { EXIT_STATE } from "../protocol/constants";
 
-export interface DetectionResult {
-  coin: string;
-  positionSize: string;
-  state: "PROTECTED" | "UNPROTECTED" | "UNKNOWN";
-  missingProtection: boolean;
-  reason: string;
-  gap: ProtectionGap | null;
-  partialFillFailure: { detected: boolean; evidence: Record<string, unknown> } | null;
-  stopOrders: Array<{
-    orderId: number;
-    px: string;
-    sz: string;
-    side: string;
-    status: string;
-    reduceOnly: boolean;
-  }>;
-}
-
-export function detectProtectionState(
-  state: ChainState,
+/**
+ * Verify that a recovery action actually changed the position on the exchange.
+ * Re-fetches chain state and re-runs reconciliation — never trust API response alone.
+ */
+export function verifyRecoveryOnChain(
+  before: ChainState,
+  after: ChainState,
   coin: string,
-): DetectionResult {
-  const { status, gap } = reconcile(state, coin);
-  const partialFill = detectPartialFillFailure(state, coin);
-
-  const position = state.position;
-  const side = position ? positionSide(position) : "buy";
-  const stopOrders = position
-    ? findStopLossOrders(state.openOrders, coin, side)
-    : [];
-
-  return {
-    coin,
-    positionSize: status.positionSize,
-    state: status.state,
-    missingProtection: status.missingProtection,
-    reason: status.reason ?? "",
-    gap,
-    partialFillFailure: partialFill,
-    stopOrders: stopOrders.map((o) => ({
-      orderId: o.orderId,
-      px: o.px.toString(),
-      sz: o.sz.toString(),
-      side: o.side,
-      status: o.status,
-      reduceOnly: o.reduceOnly ?? false,
-    })),
-  };
-}
-
-export function verifyProtectionOnChain(
-  state: ChainState,
-  coin: string,
-  expectedStopPx: bigint,
-  expectedSize: bigint,
+  expectedAction: "close_at_market" | "keep_limit",
 ): { verified: boolean; evidence: Record<string, unknown> } {
-  const position = state.position;
-  if (!position || position.coin !== coin) {
-    return {
-      verified: false,
-      evidence: { reason: "No open position found on chain" },
-    };
-  }
+  const beforePos = before.position;
+  const afterPos = after.position;
 
-  const side = positionSide(position);
-  const stops = findStopLossOrders(state.openOrders, coin, side);
+  // If the action was close_at_market, position should be reduced to zero
+  if (expectedAction === "close_at_market") {
+    if (
+      !afterPos ||
+      afterPos.coin !== coin ||
+      afterPos.positionValue === 0n
+    ) {
+      return {
+        verified: true,
+        evidence: {
+          reason: "Position closed — zero remaining exposure confirmed on exchange",
+          beforePosition: beforePos?.positionValue ?? "none",
+          afterPosition: afterPos?.positionValue ?? "0",
+        },
+      };
+    }
 
-  const matchingStop = stops.find(
-    (o) =>
-      o.reduceOnly === true &&
-      o.sz >= expectedSize,
-  );
-
-  if (!matchingStop) {
     return {
       verified: false,
       evidence: {
-        reason: "No reduce-only stop-loss found covering the expected size and price",
-        stopCount: stops.length,
-        expectedSize: expectedSize.toString(),
-        expectedStopPx: expectedStopPx.toString(),
+        reason: "Position still open after close action — recovery not verified",
+        beforePosition: beforePos?.positionValue ?? "none",
+        afterPosition: afterPos?.positionValue ?? "none",
+      },
+    };
+  }
+
+  // keep_limit: position should remain open (no forced close)
+  return {
+    verified: true,
+    evidence: {
+      reason: "Limit order kept — exposure accepted by user",
+      position: afterPos?.positionValue ?? "none",
+    },
+  };
+}
+
+/**
+ * Calculate a bounded execution preview from the order book.
+ * Walks the book to find the fill price for remainingExposure within maxSlippage.
+ */
+export function computeExecutionPreview(
+  chainState: ChainState,
+  coin: string,
+  remainingExposure: bigint,
+  maxSlippagePpm: bigint, // parts per million, e.g. 500 = 0.05%
+): RecoveryPreview | null {
+  const position = chainState.position;
+  if (!position || position.coin !== coin) return null;
+
+  const side = positionSide(position);
+  const orderBook = chainState.orderBook;
+  if (!orderBook) return null;
+
+  // Find the level for this coin
+  const level = orderBook.levels[0];
+  if (!level) return null;
+
+  // For a long position, we sell → walk the bid book
+  // For a short position, we buy → walk the ask book
+  const levels = side === "buy" ? level.bidLevels : level.askLevels;
+  if (levels.length === 0) return null;
+
+  // Mid price = average of best bid and best ask
+  const bestBid = level.bidLevels[0]?.px ?? 0n;
+  const bestAsk = level.askLevels[0]?.px ?? 0n;
+  const midPx = bestBid > 0n && bestAsk > 0n ? (bestBid + bestAsk) / 2n : bestBid > 0n ? bestBid : bestAsk;
+
+  // Walk the book to accumulate remainingExposure size
+  let accumulated = 0n;
+  let worstPx = 0n;
+
+  for (const lvl of levels) {
+    if (accumulated >= remainingExposure) break;
+    accumulated += lvl.sz;
+    worstPx = lvl.px;
+  }
+
+  if (accumulated < remainingExposure) {
+    // Not enough liquidity in the book
+    return {
+      recommendedAction: "keep_limit",
+      estFillPx: worstPx,
+      estSlippage: 0n,
+      maxSlippage: maxSlippagePpm,
+      withinSlippage: false,
+    };
+  }
+
+  // Estimate slippage vs mid price
+  let estSlippage: bigint;
+  if (side === "buy") {
+    // Selling to close long: receive below mid
+    estSlippage = midPx > worstPx ? midPx - worstPx : 0n;
+  } else {
+    // Buying to close short: pay above mid
+    estSlippage = worstPx > midPx ? worstPx - midPx : 0n;
+  }
+
+  const slippagePpm = midPx > 0n ? (estSlippage * 1_000_000n) / midPx : 0n;
+  const withinSlippage = slippagePpm <= maxSlippagePpm;
+
+  return {
+    recommendedAction: withinSlippage ? "close_at_market" : "keep_limit",
+    estFillPx: worstPx,
+    estSlippage,
+    maxSlippage: maxSlippagePpm,
+    withinSlippage,
+  };
+}
+
+/**
+ * Detect the current exit state from chain state.
+ */
+export function detectExitState(
+  chainState: ChainState,
+  coin: string,
+): {
+  state: ExitState;
+  gap: {
+    positionSize: string;
+    totalCoveredSz: string;
+    remainingExposure: string;
+    exitOrderCount: number;
+    reason: string;
+  } | null;
+  categorized: ReturnType<typeof categorizeExitOrders>;
+  exitOrders: Array<{
+    orderId: number;
+    side: string;
+    px: string;
+    sz: string;
+    remainingSz: string;
+    status: string;
+    reduceOnly: boolean;
+    isTrigger?: boolean;
+  }>;
+  triggeredNotFilled: { detected: boolean; evidence: Record<string, unknown> } | null;
+} {
+  const { state, gap, categorized, exitOrders } = reconcile(chainState, coin);
+  const triggered = detectTriggeredNotFilled(chainState, coin);
+
+  return {
+    state,
+    gap: gap
+      ? {
+          positionSize: gap.positionSize.toString(),
+          totalCoveredSz: gap.totalCoveredSz.toString(),
+          remainingExposure: gap.remainingExposure.toString(),
+          exitOrderCount: gap.exitOrderCount,
+          reason: gap.reason,
+        }
+      : null,
+    categorized,
+    exitOrders,
+    triggeredNotFilled: triggered,
+  };
+}
+
+/**
+ * After a recovery action, re-reconcile and determine if FLAT_VERIFIED is justified.
+ * Only returns FLAT_VERIFIED if position is confirmed closed on chain.
+ */
+export function confirmFlatVerified(
+  chainState: ChainState,
+  coin: string,
+): { isFlat: boolean; evidence: Record<string, unknown> } {
+  const position = chainState.position;
+
+  if (!position || position.coin !== coin || position.positionValue === 0n) {
+    return {
+      isFlat: true,
+      evidence: {
+        reason: "Exchange confirms zero remaining exposure — FLAT_VERIFIED",
+        positionValue: position?.positionValue ?? "0",
       },
     };
   }
 
   return {
-    verified: true,
+    isFlat: false,
     evidence: {
-      reason: "Verified reduce-only stop-loss covers the filled quantity on the exchange",
-      stopOrderId: matchingStop.orderId,
-      stopSize: matchingStop.sz.toString(),
-      stopPx: matchingStop.triggerPx?.toString() ?? matchingStop.px.toString(),
-      openOrderCount: state.openOrders.length,
+      reason: "Position still open — not yet flat",
+      positionValue: position.positionValue,
     },
   };
 }

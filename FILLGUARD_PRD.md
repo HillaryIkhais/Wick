@@ -1,6 +1,6 @@
-# FILLGUARD — Product Requirements Document
+# EXITPROOF — Product Requirements Document
 
-**Project:** FILLGUARD — Hyperliquid testnet stop-loss guard for Even Realities G2
+**Project:** EXITPROOF — Hyperliquid testnet exit-integrity companion for Even Realities G2
 **Hackathon:** Even Realities × TVM Ventures × Daos Hub — Heads Up Hackathon
 **Deadline:** November 29, 2026, 19:59 UTC
 **Track:** Crypto & DeFi
@@ -10,37 +10,49 @@
 
 ## 1. Wedge
 
-**The failure:** Hyperliquid allows traders to attach take-profit and stop-loss orders to an entry order. But when a limit order partially fills and the trader manually cancels the unfilled remainder, Hyperliquid cancels the attached TP/SL orders too. The already-filled position remains open without protection. This behaviour is explicitly documented by Hyperliquid.
+**The failure:** Hyperliquid stop-limit orders can trigger and become resting limit orders without filling. A trader sees a stop-loss order and believes they're protected — but the order may sit unfilled while the position remains exposed. A third-party analysis of 526 stop-limit orders on BTC/ETH/SOL found only 13% filled within one second, and three were still waiting when positions were liquidated.
 
-**The insight:** The trader believes they're protected. They're not. The gap between "order has stop attached" and "position actually has stop protection" is invisible in standard interfaces.
+**Second failure:** If an entry order partially fills and the trader cancels the remainder, Hyperliquid cancels attached TP/SL children too. The filled position remains unprotected.
 
-**Competitive differentiation:** Existing G2 projects (GlanceFi, CryptoGlance, Market Intel G2) show market prices, watchlists, and paper trading. None address the dangerous gap between an executed position and the protection the trader believes exists.
+**The insight:** Trading interfaces can show a protective order while the position remains materially exposed. The gap between "stop exists" and "exit actually protects" is invisible in standard interfaces.
+
+**Competitive differentiation:** Existing G2 finance projects (GlanceFi, CryptoGlance, Market Intel G2, MarketGlimpse) show prices, alerts, and paper portfolios. None verify whether a stop-loss actually protects the position. Open Broker Guardian checks for the *presence* of a stop but doesn't compare remaining order quantity against actual position size. EXITPROOF performs **independent exit-state verification**: it proves how much exposure remains.
 
 ---
 
 ## 2. Product
 
-FILLGUARD is a Hyperliquid testnet companion that runs on the Even Realities G2 glasses (576 × 288 monochrome display). It:
+EXITPROOF is a live position-integrity companion for Hyperliquid traders on Even Realities G2 (576 × 288 monochrome display). It reconciles four things:
 
-1. **Tracks** the actual relationship between an open position and its protective orders
-2. **Detects** missing or incorrectly sized reduce-only stop-losses
-3. **Reproduces** the partial-fill / manual-cancellation failure
-4. **Repairs** with one-tap human approval — creates a replacement position-level stop
-5. **Verifies** the new stop actually exists on the exchange before showing PROTECTED
+1. The actual position from Hyperliquid testnet
+2. The remaining size of reduce-only exit orders
+3. The lifecycle state of those orders: armed, triggered, partially filled, cancelled, filled
+4. Order-book liquidity vs the trader's slippage limit
+
+It presents one definitive state:
+
+| State | Meaning |
+|-------|---------|
+| UNPROTECTED | No valid exit covers the exposure |
+| UNDER_COVERED | Exit orders cover only part of the position |
+| TRIGGERED_NOT_FILLED | Stop activated but exposure remains |
+| PARTIALLY_EXITED | Some quantity filled; residual exposure remains |
+| FLAT_VERIFIED | Exchange confirms position closed |
+
+No LLM decides safety. Deterministic reconciliation decides.
 
 ---
 
 ## 3. User flow (30-second demo)
 
-1. Trader opens ETH long with attached stop-loss on Hyperliquid testnet
-2. Order partially fills; trader cancels the unfilled remainder
-3. Hyperliquid cancels the attached stop-loss too (documented behaviour)
-4. FILLGUARD detects: position still open, no protective orders
-5. G2 displays: **UNPROTECTED — ETH LONG — 0.12 ETH — STOP LOSS: CANCELLED**
-6. Trader taps **RE-ARM STOP LOSS**
-7. FILLGUARD creates a replacement reduce-only stop for the filled quantity
-8. FILLGUARD re-fetches chain state to verify the stop actually exists
-9. G2 displays: **PROTECTED — stop verified on exchange**
+1. Trader has ETH long position with stop-loss on Hyperliquid testnet
+2. Market moves past stop limit; stop triggers but doesn't fill
+3. EXITPROOF detects: **TRIGGERED_NOT_FILLED — 0.30 ETH exposure remains**
+4. G2 displays: position, covered size, remaining exposure, execution preview
+5. Trader taps **CLOSE AT MARKET** (or **KEEP LIMIT**)
+6. EXITPROOF executes the approved action on Hyperliquid testnet
+7. EXITPROOF re-fetches chain state to verify the position is closed
+8. G2 displays: **FLAT_VERIFIED**
 
 ---
 
@@ -48,62 +60,66 @@ FILLGUARD is a Hyperliquid testnet companion that runs on the Even Realities G2 
 
 | # | Requirement |
 |---|-------------|
-| 1 | Hyperliquid testnet integration — real API calls, not simulated-only trading |
-| 2 | Actual position, fill, and open-order reconciliation from the exchange |
-| 3 | Reproduction of the partial-fill / manual-cancellation failure |
-| 4 | Detection of missing or incorrectly sized reduce-only stops |
-| 5 | One-tap repair with explicit human approval |
-| 6 | Verification after repair — never display PROTECTED based only on successful API response |
-| 7 | G2 interface designed around a live trading session, 576 × 288 monochrome |
-| 8 | Automated tests: full fills, partial fills, manual cancellation, insufficient margin, stop-order execution |
-| 9 | Public repository, README, three-minute demo video |
-| 10 | Build during the hackathon; document existing libraries and APIs used |
+| 1 | Correctly calculate actual exposure vs valid exit quantity |
+| 2 | Detect triggered-but-unfilled and partially filled exits |
+| 3 | Use order-book data to calculate bounded execution preview |
+| 4 | Require explicit user confirmation before any order-changing action |
+| 5 | Reconcile exchange after action; preserve before/after evidence |
+| 6 | Never display FLAT_VERIFIED based only on API response — verify on chain |
+| 7 | G2 interface: 576 × 288 monochrome, one screen, immediate readability |
+| 8 | Hyperliquid testnet integration — real API calls, mock mode always disclosed |
+| 9 | Automated tests for all 5 exit states, execution preview, recovery verification |
+| 10 | Public repository, README, three-minute demo video |
 
 ---
 
 ## 5. Definition of done
 
-- [ ] Dev server starts with `pnpm dev`
-- [ ] `/api/health` returns `{ ok: true, mode: "mock" }` or `{ ok: true, mode: "real" }`
-- [ ] `/api/reconcile` returns detection result for a testnet address
-- [ ] `/api/repair` places a stop-loss and verifies it on chain
-- [ ] G2 page loads at 576 × 288 monochrome, shows PROTECTED/UNPROTECTED state
-- [ ] One-tap repair button works
-- [ ] 15+ unit tests pass (`pnpm test`)
-- [ ] README with setup instructions and demo video link
-- [ ] Public repository with commit history showing build during hackathon
-- [ ] Three-minute demo video uploaded and linked
+- [ ] Dev server starts with `FILLGUARD_MOCK=1 pnpm run dev`
+- [ ] `/api/health` returns `{ ok: true, mode: "mock" }`
+- [ ] `/api/reconcile` returns exit state for testnet address
+- [ ] `/api/recover` executes approved action and verifies on chain
+- [ ] G2 page shows all 5 states correctly
+- [ ] CLOSE AT MARKET → FLAT_VERIFIED flow works end-to-end
+- [ ] KEEP LIMIT preserves exposure without forcing close
+- [ ] 20+ unit tests pass (`pnpm test`)
+- [ ] Production build passes (`pnpm build`)
+- [ ] README with setup and demo video link
+- [ ] REAL_VS_MOCKED.md honesty table
+- [ ] Public repository with commit history
+- [ ] Three-minute demo video
 
 ---
 
-## 6. Out of scope (for this hackathon)
+## 6. Out of scope
 
 - Mainnet trading (testnet only)
-- User accounts / multi-user system
-- Wallet connection flows (manual address input for demo)
-- Price alerts, watchlists, or charting
-- Telegram, Gmail, Notion integrations (that was SCOPECHECK, which we withdrew)
-- Native mobile app (web-based G2 interface only)
+- User accounts / multi-tenancy
+- Wallet connection flows (manual address for demo)
+- Price alerts, watchlists, charting
+- Always-running guardian (G2 can't display alerts after app switch)
+- Autonomous risk-taking (every action requires explicit confirmation)
 
 ---
 
 ## 7. Judging criteria alignment
 
-| Criterion | Weight | How FILLGUARD addresses it |
+| Criterion | Weight | How EXITPROOF addresses it |
 |-----------|--------|---------------------------|
-| Usefulness on G2 | 30% | Real-time stop-loss monitoring on the glasses display during live trading |
-| Read and write | 25% | Reads position/fills/orders from Hyperliquid; writes (places) replacement stop-loss orders |
-| Technical execution | 20% | Reconciliation engine, verified repair, testnet integration, monochrome UI |
-| Display and voice UX | 15% | 576×288 monochrome-optimized display; one-tap voice-capable repair flow |
-| Business potential and safety | 10% | Prevents silent loss of stop protection; clear value prop for traders |
+| Usefulness on G2 | 30% | Real-time exit-integrity monitoring on glasses during live trading |
+| Read and write | 25% | Reads position/orders/book; writes market-close/cancel orders |
+| Technical execution | 20% | Deterministic reconciliation, verified recovery, testnet integration |
+| Display and voice UX | 15% | 576×288 monochrome-optimized display; one-tap bounded recovery |
+| Business potential and safety | 10% | Prevents silent stop-loss failures; immediate trader value |
 
-Read + Write = 55% of judging. FILLGUARD demonstrates both concretely.
+Read + Write = **55%** of judging weight.
 
 ---
 
 ## 8. Honesty principles
 
-- **No simulated-only trading:** The gateway supports mock mode for development, but the mode is always surfaced in the UI (LIVE vs MOCK badge). Real testnet integration is the default when credentials are provided.
-- **Never trust API response alone:** After placing a stop-loss, FILLGUARD re-fetches chain state to verify the order actually exists before showing PROTECTED.
-- **No fabricated prices or commitments:** Stop prices come from the user or current market data, never invented.
-- **Document existing libraries:** Next.js, React, Zod, Vitest, Hyperliquid testnet API.
+- Mock mode always disclosed (MOCK vs LIVE badge)
+- Never trust API response alone — re-fetch and re-reconcile after every action
+- No real funds, no autonomous risk-taking
+- No fabricated prices — execution preview uses real order-book data
+- No LLM decides safety — deterministic code only

@@ -1,4 +1,4 @@
-// lib/protocol/constants — Hyperliquid testnet endpoints, display dims, error codes
+// lib/protocol/constants — Hyperliquid testnet endpoints, exit states, error codes
 
 export const HYPERLIQUID_TESTNET = {
   API_URL: "https://api.hyperliquid-testnet.xyz",
@@ -14,19 +14,26 @@ export const G2_DISPLAY = {
   MONOCHROME: true,
 } as const;
 
-export const PROTECTION_STATE = {
-  PROTECTED: "PROTECTED",
+// EXITPROOF definitive position-integrity states
+export const EXIT_STATE = {
   UNPROTECTED: "UNPROTECTED",
-  VERIFYING: "VERIFYING",
-  UNKNOWN: "UNKNOWN",
+  UNDER_COVERED: "UNDER_COVERED",
+  TRIGGERED_NOT_FILLED: "TRIGGERED_NOT_FILLED",
+  PARTIALLY_EXITED: "PARTIALLY_EXITED",
+  FLAT_VERIFIED: "FLAT_VERIFIED",
 } as const;
 
-export const ORDER_STATUS = {
-  OPEN: "open",
-  FILLED: "filled",
-  CANCELLED: "cancelled",
+export const ORDER_LIFECYCLE = {
+  ARMED: "armed",
   TRIGGERED: "triggered",
   PARTIALLY_FILLED: "partially_filled",
+  CANCELLED: "cancelled",
+  FILLED: "filled",
+} as const;
+
+export const RECOVERY_ACTION = {
+  CLOSE_AT_MARKET: "close_at_market",
+  KEEP_LIMIT: "keep_limit",
 } as const;
 
 export const SIDE = {
@@ -39,6 +46,8 @@ export const API_ERROR_CODES = {
   HYPERLIQUID_AUTH_FAILED: "hl_auth_failed",
   POSITION_NOT_FOUND: "position_not_found",
   ORDERS_NOT_FOUND: "orders_not_found",
+  ORDER_BOOK_FAILED: "order_book_failed",
   SIGNING_FAILED: "signing_failed",
   VALIDATION_ERROR: "validation_error",
+  RECOVERY_REJECTED: "recovery_rejected",
 } as const;

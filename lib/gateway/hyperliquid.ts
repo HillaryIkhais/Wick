@@ -9,6 +9,12 @@ import type {
   GatewayHealth,
   PlaceStopOrderRequest,
   PlaceStopOrderResult,
+  PlaceMarketOrderRequest,
+  PlaceMarketOrderResult,
+  CancelOrderRequest,
+  CancelOrderResult,
+  L2Book,
+  L2BookEntry,
 } from "./types";
 import type { Position, OpenOrder, Fill } from "../protocol/schemas";
 
@@ -30,14 +36,18 @@ export class HyperliquidGateway {
 
   // Module-level mock state so stops persist across gateway instances
   // within the same server process (demo mode only).
-  private static mockStopPlaced = false;
   private static mockPosition: Position | null = null;
   private static mockFills: Fill[] = [];
   private static mockOrders: OpenOrder[] = [];
+  private static mockL2Book: L2Book | null = null;
 
   constructor(config: GatewayConfig) {
     this.config = config;
   }
+
+  /*──────────────────────────────────────────────
+   Health check
+  ──────────────────────────────────────────────*/
 
   async health(): Promise<GatewayHealth> {
     const start = Date.now();
@@ -57,6 +67,10 @@ export class HyperliquidGateway {
     }
   }
 
+  /*──────────────────────────────────────────────
+   Info API (read-only, no signing)
+  ──────────────────────────────────────────────*/
+
   async fetchPosition(user: string, coin: string): Promise<Position | null> {
     if (this.config.mockMode) {
       await new Promise((r) => setTimeout(r, 100));
@@ -64,7 +78,7 @@ export class HyperliquidGateway {
         return HyperliquidGateway.mockPosition;
       }
       // Mock: ETH long position, partially filled, no stops
-      // This simulates the failure: position open, but no protective orders
+      // Simulates the triggered-but-unfilled failure scenario
       HyperliquidGateway.mockPosition = {
         coin,
         entryPx: BigInt("3000"),
@@ -169,24 +183,85 @@ export class HyperliquidGateway {
       }));
   }
 
+  async fetchL2Book(coin: string): Promise<L2Book | null> {
+    if (this.config.mockMode) {
+      await new Promise((r) => setTimeout(r, 100));
+      if (HyperliquidGateway.mockL2Book) {
+        return HyperliquidGateway.mockL2Book;
+      }
+      // Mock order book around 3000 for ETH
+      const mid = BigInt("3000");
+      const bidLevels: L2BookEntry[] = [];
+      const askLevels: L2BookEntry[] = [];
+      for (let i = 1; i <= 10; i++) {
+        bidLevels.push({
+          px: mid - BigInt(i), // 2999, 2998, ... USD
+          sz: BigInt("50000000000"), // 0.05 ETH per level
+          n: i,
+        });
+        askLevels.push({
+          px: mid + BigInt(i), // 3001, 3002, ... USD
+          sz: BigInt("50000000000"),
+          n: i,
+        });
+      }
+      HyperliquidGateway.mockL2Book = {
+        coin,
+        time: Date.now(),
+        levels: [{ bidLevels, askLevels }],
+      };
+      return HyperliquidGateway.mockL2Book;
+    }
+
+    try {
+      const data = await this.fetchInfo({
+        type: "l2Book",
+        coin,
+      });
+
+      const levels = (data as any).levels ?? [];
+      return {
+        coin,
+        time: (data as any).time ?? Date.now(),
+        levels: levels.map((l: any) => ({
+          bidLevels: (l.bidLevels ?? []).map((b: any) => ({
+            px: BigInt(b.px),
+            sz: BigInt(b.sz),
+            n: b.n,
+          })),
+          askLevels: (l.askLevels ?? []).map((a: any) => ({
+            px: BigInt(a.px),
+            sz: BigInt(a.sz),
+            n: a.n,
+          })),
+        })),
+      };
+    } catch (err) {
+      return null;
+    }
+  }
+
+  /*──────────────────────────────────────────────
+   Exchange API (signed, for order operations)
+  ──────────────────────────────────────────────*/
+
   async placeStopLossOrder(
     request: PlaceStopOrderRequest,
   ): Promise<PlaceStopOrderResult> {
     if (this.config.mockMode) {
       await new Promise((r) => setTimeout(r, 300));
-      HyperliquidGateway.mockStopPlaced = true;
       HyperliquidGateway.mockOrders = [
         {
           coin: request.coin,
           orderId: 999,
-          side: "sell",
-          px: BigInt("2800"),
-          sz: BigInt("60000000000"),
+          side: request.side,
+          px: BigInt(request.stopPx),
+          sz: BigInt(request.size),
           status: "open",
           reduceOnly: true,
           isTrigger: true,
-          triggerPx: BigInt("2800"),
-          origSz: BigInt("60000000000"),
+          triggerPx: BigInt(request.stopPx),
+          origSz: BigInt(request.size),
         },
       ];
       return { success: true, orderId: 999, status: "open" };
@@ -233,6 +308,116 @@ export class HyperliquidGateway {
       );
     }
   }
+
+  async placeMarketOrder(
+    request: PlaceMarketOrderRequest,
+  ): Promise<PlaceMarketOrderResult> {
+    if (this.config.mockMode) {
+      await new Promise((r) => setTimeout(r, 400));
+      // Mock: market close fills immediately, position goes to zero
+      HyperliquidGateway.mockPosition = {
+        coin: request.coin,
+        entryPx: BigInt("3000"),
+        leverage: 5,
+        positionValue: BigInt("0"),
+        unrealizedPnl: BigInt("0"),
+        marginUsed: BigInt("0"),
+      };
+      HyperliquidGateway.mockOrders = [];
+      return { success: true, orderId: Date.now(), status: "filled" };
+    }
+
+    if (!this.config.privateKey) {
+      throw new GatewayError(
+        "hl_auth_failed",
+        "No private key configured for exchange API",
+        false,
+        { operation: "placeMarketOrder" },
+      );
+    }
+
+    try {
+      const action = this.buildMarketOrderAction(request);
+      const signature = await this.signAction(action);
+
+      const response = await this.fetchExchange({
+        action,
+        signature,
+        nonce: this.nonce++,
+      });
+
+      if ((response as any).status === "ok") {
+        const data = (response as any).data ?? {};
+        return {
+          success: true,
+          orderId:
+            data.statuses?.[0]?.resting?.orderId ??
+            data.statuses?.[0]?.filled?.orderId,
+          status: data.statuses?.[0]?.resting ? "open" : "filled",
+        };
+      }
+
+      return { success: false, error: (response as any).error ?? "Unknown exchange error" };
+    } catch (err) {
+      if (err instanceof GatewayError) throw err;
+      throw new GatewayError(
+        "hl_request_failed",
+        err instanceof Error ? err.message : String(err),
+        true,
+        { operation: "placeMarketOrder" },
+      );
+    }
+  }
+
+  async cancelOrder(
+    request: CancelOrderRequest,
+  ): Promise<CancelOrderResult> {
+    if (this.config.mockMode) {
+      await new Promise((r) => setTimeout(r, 300));
+      HyperliquidGateway.mockOrders = HyperliquidGateway.mockOrders.filter(
+        (o) => !(o.coin === request.coin && o.orderId === request.orderId),
+      );
+      return { success: true };
+    }
+
+    if (!this.config.privateKey) {
+      throw new GatewayError(
+        "hl_auth_failed",
+        "No private key configured for exchange API",
+        false,
+        { operation: "cancelOrder" },
+      );
+    }
+
+    try {
+      const action = this.buildCancelAction(request);
+      const signature = await this.signAction(action);
+
+      const response = await this.fetchExchange({
+        action,
+        signature,
+        nonce: this.nonce++,
+      });
+
+      if ((response as any).status === "ok") {
+        return { success: true };
+      }
+
+      return { success: false, error: (response as any).error ?? "Unknown exchange error" };
+    } catch (err) {
+      if (err instanceof GatewayError) throw err;
+      throw new GatewayError(
+        "hl_request_failed",
+        err instanceof Error ? err.message : String(err),
+        true,
+        { operation: "cancelOrder" },
+      );
+    }
+  }
+
+  /*──────────────────────────────────────────────
+   Private: HTTP helpers
+  ──────────────────────────────────────────────*/
 
   private async fetchInfo(body: unknown): Promise<unknown> {
     const controller = new AbortController();
@@ -324,6 +509,10 @@ export class HyperliquidGateway {
     }
   }
 
+  /*──────────────────────────────────────────────
+   Private: action builders
+  ──────────────────────────────────────────────*/
+
   private buildOrderAction(request: PlaceStopOrderRequest): unknown {
     return {
       type: "order",
@@ -345,6 +534,38 @@ export class HyperliquidGateway {
       timestamp: Date.now(),
     };
   }
+
+  private buildMarketOrderAction(request: PlaceMarketOrderRequest): unknown {
+    return {
+      type: "order",
+      order: {
+        coin: request.coin,
+        is_buy: request.side === "buy",
+        sz: request.size,
+        limit_px: "0", // market order
+        order_type: {
+          gtc: {}, // good-till-cancelled market
+        },
+        reduce_only: request.isReduceOnly,
+      },
+      nonce: this.nonce,
+      timestamp: Date.now(),
+    };
+  }
+
+  private buildCancelAction(request: CancelOrderRequest): unknown {
+    return {
+      type: "cancel",
+      coin: request.coin,
+      orderId: request.orderId,
+      nonce: this.nonce,
+      timestamp: Date.now(),
+    };
+  }
+
+  /*──────────────────────────────────────────────
+   Private: signing
+  ──────────────────────────────────────────────*/
 
   private async signAction(action: unknown): Promise<string> {
     // Hyperliquid signs using Ethereum secp256k1 over the canonical action JSON.

@@ -1,29 +1,43 @@
 // lib/protocol/types — core type definitions
 
-import type { Position, OpenOrder, Fill, ProtectionStatus } from "./schemas";
+import type {
+  Position,
+  OpenOrder,
+  Fill,
+  L2Book,
+  ExitState,
+  ExitOrderInfo,
+  ExitReconciliation,
+} from "./schemas";
 
 export interface ChainState {
   position: Position | null;
   fills: Fill[];
   openOrders: OpenOrder[];
+  orderBook: L2Book | null;
 }
 
-export interface ProtectionGap {
+export interface ExitGap {
   coin: string;
   positionSize: bigint;
-  hasStop: boolean;
-  stopSize: bigint | null;
-  stopPx: bigint | null;
-  stopOrderId: number | null;
-  isReduceOnly: boolean | null;
-  gapSize: bigint;
+  totalCoveredSz: bigint;
+  remainingExposure: bigint;
+  exitOrderCount: number;
   reason: string;
 }
 
-export interface RepairResult {
+export interface RecoveryPreview {
+  recommendedAction: "close_at_market" | "keep_limit";
+  estFillPx: bigint;
+  estSlippage: bigint;
+  maxSlippage: bigint;
+  withinSlippage: boolean;
+}
+
+export interface RecoveryResult {
   success: boolean;
+  action?: "close_at_market" | "keep_limit";
   orderId?: number;
-  orderStatus?: string;
   verified: boolean;
   verificationEvidence?: Record<string, unknown>;
   error?: string;
@@ -32,12 +46,12 @@ export interface RepairResult {
 export interface G2Screen {
   id: string;
   title: string;
-  state: "PROTECTED" | "UNPROTECTED" | "VERIFYING" | "UNKNOWN";
+  state: ExitState;
   coin: string;
   positionSize: string;
   entryPx: string;
-  stopPx?: string;
-  stopStatus?: string;
+  coveredSz: string;
+  remainingExposure: string;
   action?: string;
   reason?: string;
 }
@@ -49,20 +63,4 @@ export interface AppConfig {
   mockMode: boolean;
 }
 
-export interface DetectionResult {
-  coin: string;
-  positionSize: string;
-  state: "PROTECTED" | "UNPROTECTED" | "UNKNOWN";
-  missingProtection: boolean;
-  reason: string;
-  gap: ProtectionGap | null;
-  partialFillFailure: { detected: boolean; evidence: Record<string, unknown> } | null;
-  stopOrders: Array<{
-    orderId: number;
-    px: string;
-    sz: string;
-    side: string;
-    status: string;
-    reduceOnly: boolean;
-  }>;
-}
+export type { ExitState, ExitOrderInfo, ExitReconciliation, L2Book };
