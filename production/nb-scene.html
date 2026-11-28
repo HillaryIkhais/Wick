@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>WICK — Neo-Brutalist Scene</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body {
+    width: 100vw; height: 100vh; overflow: hidden;
+    background: #ffffff; color: #000000;
+    font-family: 'Impact', 'Arial Black', 'Helvetica Neue', sans-serif;
+  }
+  .stage { width: 100%; height: 100%; position: relative; }
+
+  /* Neo-brutalist card */
+  .nb-card {
+    background: #ffffff;
+    border: 8px solid #000000;
+    box-shadow: 8px 8px 0px #000000;
+    position: absolute;
+    padding: 40px;
+    font-family: 'Impact', 'Arial Black', sans-serif;
+  }
+
+  /* Neon accent text */
+  .neon-pink { color: #ff003c; }
+  .neon-cyan { color: #00e5ff; }
+
+  /* Hard shadow text */
+  .hard-shadow {
+    text-shadow: 4px 4px 0px #ff003c;
+  }
+
+  /* Slam in animation */
+  @keyframes slam-in {
+    0% { opacity: 0; transform: translateY(-200px) rotate(-5deg); }
+    70% { opacity: 1; transform: translateY(20px) rotate(2deg); }
+    100% { transform: translateY(0) rotate(0deg); }
+  }
+
+  @keyframes slam-up {
+    0% { opacity: 0; transform: translateY(200px) rotate(5deg); }
+    70% { opacity: 1; transform: translateY(-20px) rotate(-2deg); }
+    100% { transform: translateY(0) rotate(0deg); }
+  }
+
+  @keyframes pulse {
+    0%, 100% { transform: scale(1); }
+    50% { transform: scale(1.05); }
+  }
+
+  @keyframes shake {
+    0%, 100% { transform: translateX(0); }
+    25% { transform: translateX(-10px); }
+    75% { transform: translateX(10px); }
+  }
+
+  .slam-in { animation: slam-in 0.6s cubic-bezier(0.17, 0.67, 0.83, 0.67) forwards; }
+  .slam-up { animation: slam-up 0.6s cubic-bezier(0.17, 0.67, 0.83, 0.67) forwards; }
+  .pulse { animation: pulse 1s infinite; }
+  .shake { animation: shake 0.5s infinite; }
+
+  .hidden { opacity: 0; pointer-events: none; }
+
+  /* Candle wick */
+  .wick-line {
+    width: 6px; height: 150px; background: #000000;
+    position: absolute; left: 50%; transform: translateX(-50%);
+  }
+  .wick-body {
+    width: 80px; height: 50px; background: #ffffff;
+    border: 8px solid #000000;
+    position: absolute; left: 50%; transform: translate(-50%, -50%);
+    border-radius: 0;
+  }
+  .wick-top {
+    width: 6px; height: 40px; background: #ff003c;
+    position: absolute; left: 50%; transform: translateX(-50%);
+  }
+
+  /* Big text */
+  .h1 { font-size: clamp(60px, 15vw, 200px); font-weight: 900; line-height: 0.9; }
+  .h2 { font-size: clamp(30px, 6vw, 80px); font-weight: 900; line-height: 1; }
+  .h3 { font-size: clamp(20px, 4vw, 40px); font-weight: 900; }
+
+  .text-center { text-align: center; }
+  .flex-center { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%; }
+</style>
+</head>
+<body>
+<div id="stage" class="stage"></div>
+<script>
+  const SCENE = (new URLSearchParams(window.location.search)).get('scene') || 'hook';
+  const DURATION_S = (new URLSearchParams(window.location.search)).get('dur') || 10;
+
+  const stage = document.getElementById('stage');
+
+  // ============================================================
+  // SCENE 1: HOOK — Candlestick wick piercing stop line (0-10s)
+  // ============================================================
+  if (SCENE === 'hook') {
+    const screen = document.createElement('div');
+    screen.className = 'flex-center';
+    stage.appendChild(screen);
+
+    // Stop line
+    const stopLine = document.createElement('div');
+    stopLine.className = 'nb-card';
+    stopLine.style.width = '500px'; stopLine.style.height = '8px';
+    stopLine.style.background = '#ff003c';
+    stopLine.style.top = '45%'; stopLine.style.left = '50%';
+    stopLine.style.transform = 'translate(-50%, -50%)';
+    stopLine.style.animation = 'slam-in 0.5s forwards';
+    stopLine.style.opacity = '0';
+    screen.appendChild(stopLine);
+
+    // Candle body
+    const body = document.createElement('div');
+    body.className = 'wick-body';
+    body.style.top = '55%'; body.style.left = '50%';
+    body.style.animation = 'slam-up 0.5s forwards';
+    body.style.opacity = '0';
+    screen.appendChild(body);
+
+    // Wick going down past stop line
+    const wick = document.createElement('div');
+    wick.className = 'wick-line';
+    wick.style.top = '45%'; wick.style.left = '50%';
+    wick.style.animation = 'slam-up 0.8s forwards';
+    wick.style.opacity = '0';
+    screen.appendChild(wick);
+
+    // STOP TRIGGERED text
+    const title = document.createElement('div');
+    title.className = 'h1 text-center slam-in hard-shadow neon-pink';
+    title.style.animationDelay = '0.3s';
+    title.style.top = '30%'; title.style.left = '50%';
+    title.style.position = 'absolute';
+    title.style.transform = 'translate(-50%, -50%)';
+    title.innerHTML = 'STOP<br>TRIGGERED';
+    screen.appendChild(title);
+
+    // NOT FILLED text
+    const sub = document.createElement('div');
+    sub.className = 'h2 text-center slam-up';
+    sub.style.animationDelay = '0.9s';
+    sub.style.top = '70%'; sub.style.left = '50%';
+    sub.style.position = 'absolute';
+    sub.style.transform = 'translate(-50%, -50%)';
+    sub.innerHTML = 'NOT<br>FILLED';
+    screen.appendChild(sub);
+  }
+
+  // ============================================================
+  // SCENE 2: PROBLEM — Statistics slamming in (10-22s)
+  // ============================================================
+  else if (SCENE === 'problem') {
+    const screen = document.createElement('div');
+    screen.style.position = 'relative'; stage.appendChild(screen);
+
+    const title = document.createElement('div');
+    title.className = 'h1 text-center slam-in hard-shadow neon-pink';
+    title.style.top = '10%'; title.style.left = '50%';
+    title.style.position = 'absolute';
+    title.style.transform = 'translate(-50%, -50%)';
+    title.textContent = 'STOP LIMIT ORDERS';
+    screen.appendChild(title);
+
+    const stats = [
+      { val: '526', label: 'ORDERS ANALYZED', delay: 0.3, x: 20, y: 35 },
+      { val: '13%', label: 'FILLED < 1 SECOND', delay: 0.7, x: 380, y: 35 },
+      { val: '57%', label: 'FILLED < 1 MINUTE', delay: 1.1, x: 740, y: 35 },
+      { val: '3', label: 'LIQUIDATED WAITING', delay: 1.5, x: 1100, y: 35 },
+    ];
+
+    stats.forEach((s, i) => {
+      const card = document.createElement('div');
+      card.className = 'nb-card slam-in';
+      card.style.width = '300px';
+      card.style.top = s.y + '%'; card.style.left = s.x + 'px';
+      card.style.animationDelay = s.delay + 's';
+      card.innerHTML = `<div class="h1 neon-pink" style="margin-bottom:10px">${s.val}</div><div class="h3">${s.label}</div>`;
+      screen.appendChild(card);
+    });
+
+    const note = document.createElement('div');
+    note.className = 'h3 text-center slam-in';
+    note.style.animationDelay = '2.1s';
+    note.style.top = '85%'; note.style.left = '50%';
+    note.style.position = 'absolute';
+    note.style.transform = 'translate(-50%, -50%)';
+    note.textContent = 'SOME POSITIONS WAITED UNTIL LIQUIDATION';
+    screen.appendChild(note);
+  }
+
+  // ============================================================
+  // SCENE 3: PRODUCT INTRO — WICK (22-32s)
+  // ============================================================
+  else if (SCENE === 'intro') {
+    const screen = document.createElement('div');
+    screen.className = 'flex-center'; stage.appendChild(screen);
+
+    const logo = document.createElement('div');
+    logo.className = 'h1 slam-in hard-shadow neon-pink';
+    logo.style.animationDelay = '0.2s';
+    logo.innerHTML = 'W<br>I<br>C<br>K';
+    logo.style.lineHeight = '0.8';
+    logo.style.display = 'inline-block';
+    screen.appendChild(logo);
+
+    const subtitle = document.createElement('div');
+    subtitle.className = 'h2 slam-up';
+    subtitle.style.animationDelay = '1s';
+    subtitle.textContent = 'EXIT INTEGRITY FOR HYPERLIQUID';
+    subtitle.style.textAlign = 'center';
+    screen.appendChild(subtitle);
+
+    const desc = document.createElement('div');
+    desc.className = 'nb-card slam-up';
+    desc.style.animationDelay = '1.6s';
+    desc.style.width = '600px';
+    desc.style.padding = '30px';
+    desc.innerHTML = `<div class="h3" style="margin-bottom:15px">Doesn't check if a stop exists.</div><div class="h3 neon-cyan" style="margin-bottom:15px">Proves your position is actually protected.</div><div class="h3">Even Realities G2 · 576 × 288 Monochrome</div>`;
+    screen.appendChild(desc);
+  }
+
+  // ============================================================
+  // SCENE 4: CLOSE — Final tagline (75-100s)
+  // ============================================================
+  else if (SCENE === 'close') {
+    const screen = document.createElement('div');
+    screen.className = 'flex-center'; stage.appendChild(screen);
+
+    const logo = document.createElement('div');
+    logo.className = 'h1 slam-in hard-shadow neon-pink pulse';
+    logo.style.animationDelay = '0.2s';
+    logo.innerHTML = 'W<br>I<br>C<br>K';
+    logo.style.lineHeight = '0.8';
+    logo.style.display = 'inline-block';
+    screen.appendChild(logo);
+
+    const tagline = document.createElement('div');
+    tagline.className = 'h2 slam-up hard-shadow';
+    tagline.style.animationDelay = '1s';
+    tagline.style.textAlign = 'center';
+    tagline.innerHTML = 'A STOP-LOSS<br>IS NOT PROOF<br>YOU EXITED';
+    screen.appendChild(tagline);
+
+    const verified = document.createElement('div');
+    verified.className = 'nb-card slam-up';
+    verified.style.animationDelay = '2s';
+    verified.style.width = '400px';
+    verified.style.background = '#00e5ff';
+    verified.style.borderColor = '#000000';
+    verified.style.boxShadow = '8px 8px 0px #000000';
+    verified.innerHTML = `<div class="h1 neon-pink" style="text-align:center">FLAT VERIFIED</div>`;
+    screen.appendChild(verified);
+  }
+</script>
+</body>
+</html>

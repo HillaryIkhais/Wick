@@ -196,12 +196,12 @@ export class HyperliquidGateway {
       for (let i = 1; i <= 10; i++) {
         bidLevels.push({
           px: mid - BigInt(i), // 2999, 2998, ... USD
-          sz: BigInt("50000000000"), // 0.05 ETH per level
+          sz: BigInt("200000000000"), // 0.2 ETH per level — 0.1 ETH exposure fits in 1 level
           n: i,
         });
         askLevels.push({
           px: mid + BigInt(i), // 3001, 3002, ... USD
-          sz: BigInt("50000000000"),
+          sz: BigInt("200000000000"),
           n: i,
         });
       }
