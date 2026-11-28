@@ -1,0 +1,447 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>WICK — Film</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body {
+    width: 100vw; height: 100vh; overflow: hidden;
+    background: #000000; color: #ffffff;
+    font-family: 'Impact', 'Arial Black', 'Helvetica Neue', sans-serif;
+  }
+  #stage { width: 100%; height: 100%; position: relative; background: #000000; }
+  .el { position: absolute; }
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<script>
+  const W = 1920, H = 1080;
+  const stage = document.getElementById('stage');
+
+  // --- helpers ---
+  function el(cls, html='') {
+    const e = document.createElement('div');
+    e.className = 'el ' + cls;
+    if (html) e.innerHTML = html;
+    return e;
+  }
+  function text(cls, content, x, y, size, color='#ffffff', rot=0) {
+    const e = el(cls);
+    e.innerHTML = content;
+    e.style.left = x + 'px'; e.style.top = y + 'px';
+    e.style.fontSize = size + 'px'; e.style.color = color;
+    e.style.transform = `translate(-50%, -50%) rotate(${rot}deg)`;
+    e.style.fontFamily = "'Impact', 'Arial Black', sans-serif";
+    e.style.fontWeight = '900';
+    e.style.textShadow = '4px 4px 0px #000000';
+    stage.appendChild(e);
+    return e;
+  }
+  function rect(cls, x, y, w, h, color, rot=0) {
+    const e = el(cls);
+    e.style.left = x + 'px'; e.style.top = y + 'px';
+    e.style.width = w + 'px'; e.style.height = h + 'px';
+    e.style.background = color;
+    e.style.transform = `translate(-50%, -50%) rotate(${rot}deg)`;
+    stage.appendChild(e);
+    return e;
+  }
+  function line(cls, x1, y1, x2, y2, color, width=4) {
+    const e = el(cls);
+    const dx = x2 - x1, dy = y2 - y1;
+    const len = Math.sqrt(dx*dx + dy*dy);
+    const ang = Math.atan2(dy, dx) * 180 / Math.PI;
+    e.style.left = x1 + 'px'; e.style.top = y1 + 'px';
+    e.style.width = len + 'px'; e.style.height = width + 'px';
+    e.style.background = color;
+    e.style.transform = `rotate(${ang}deg)`;
+    e.style.transformOrigin = '0 50%';
+    stage.appendChild(e);
+    return e;
+  }
+  function set(e, props) {
+    Object.assign(e.style, props);
+  }
+  function show(e) { e.style.opacity = '1'; e.style.pointerEvents = 'auto'; }
+  function hide(e) { e.style.opacity = '0'; e.style.pointerEvents = 'none'; }
+
+  // --- spring helper (closed-form step response) ---
+  function spring(t, tau, f, z) {
+    // t: time since start, tau: start time, f: final value, z: damping ratio
+    const dt = Math.max(0, t - tau);
+    if (dt === 0) return 0;
+    const wd = 1; // natural freq = 1 for simplicity
+    const wp = wd * Math.sqrt(1 - z*z);
+    const a = Math.exp(-z * wd * dt);
+    const b = Math.cos(wp * dt) + (z / Math.sqrt(1 - z*z)) * Math.sin(wp * dt);
+    return f * (1 - a * b);
+  }
+
+  // --- scene state ---
+  let currentScene = -1;
+  let elements = [];
+
+  function clear() {
+    elements.forEach(e => e.remove());
+    elements = [];
+  }
+
+  // ========================================================
+  // SCENE 1: HOOK (0-10s) — Wick pierces stop line
+  // ========================================================
+  function scene1(t) {
+    // t: 0-10
+    if (t < 0) return;
+
+    // Big "STOP" text top left
+    let stop = elements.find(e => e.id === 'stop');
+    if (!stop) { stop = text('stop', 'STOP', W*0.18, H*0.22, 140, '#ffffff', -8); stop.id='stop'; }
+    set(stop, { opacity: Math.min(1, t/0.8), transform: `translate(-50%, -50%) rotate(${-8 + Math.sin(t*3)*2}deg)` });
+
+    // Stop line horizontal
+    let sline = elements.find(e => e.id === 'sline');
+    if (!sline) { sline = rect('sline', W*0.5, H*0.45, 700, 10, '#ffffff'); sline.id='sline'; }
+    set(sline, { opacity: Math.min(1, (t-1)/0.5), transform: `translate(-50%, -50%) rotate(0deg)` });
+
+    // Wick piercing down through stop line
+    let wick = elements.find(e => e.id === 'wick');
+    if (!wick) { wick = rect('wick', W*0.5, H*0.45, 12, 300, '#ff003c'); wick.id='wick'; }
+    // Wick starts at stop line, extends down past it
+    const wickLen = Math.min(300, Math.max(0, (t-2)*120));
+    set(wick, {
+      opacity: Math.min(1, (t-2)/0.5),
+      width: '12px', height: wickLen + 'px',
+      transform: `translate(-50%, -50%) rotate(0deg)`,
+      top: (H*0.45 + wickLen/2) + 'px'
+    });
+
+    // "NOT FILLED" slams in from bottom
+    let nf = elements.find(e => e.id === 'nf');
+    if (!nf) { nf = text('nf', 'NOT FILLED', W*0.5, H*0.85, 200, '#ff003c', 12); nf.id='nf'; }
+    const nfY = H*0.85 - Math.max(0, Math.min(400, (t-4)*200));
+    set(nf, { opacity: Math.min(1, (t-4)/0.6), transform: `translate(-50%, -50%) rotate(12deg)` });
+
+    // Subtext
+    let sub = elements.find(e => e.id === 'sub');
+    if (!sub) { sub = text('sub', 'YOUR STOP-LIMIT ORDER TOUCHED 2999', W*0.5, H*0.62, 44, '#888888', -3); sub.id='sub'; }
+    set(sub, { opacity: Math.min(1, (t-6)/0.5) });
+
+    // Bottom line
+    if (t > 7) {
+      let bline = elements.find(e => e.id === 'bline');
+      if (!bline) { bline = rect('bline', W*0.5, H*0.92, 900, 6, '#ff003c'); bline.id='bline'; }
+      set(bline, { opacity: Math.min(1, (t-7)/0.5) });
+    }
+  }
+
+  // ========================================================
+  // SCENE 2: PROBLEM (10-22s) — Stats slam in
+  // ========================================================
+  function scene2(t) {
+    const lt = t - 10; // 0-12
+    if (lt < 0) return;
+
+    // Title
+    let title = elements.find(e => e.id === 't2');
+    if (!title) { title = text('t2', 'STOP LIMIT ORDERS', W*0.5, H*0.15, 160, '#ffffff', 0); title.id='t2'; }
+    set(title, { opacity: Math.min(1, lt/0.8), transform: `translate(-50%, -50%) rotate(${Math.sin(lt*4)*3}deg)` });
+
+    const stats = [
+      { val: '526', label: 'ORDERS ANALYZED', x: W*0.22, y: H*0.42, c: '#ffffff', r: -5 },
+      { val: '13%', label: 'FILLED < 1 SECOND', x: W*0.50, y: H*0.42, c: '#ff003c', r: 8 },
+      { val: '57%', label: 'FILLED < 1 MINUTE', x: W*0.78, y: H*0.42, c: '#00e5ff', r: -8 },
+      { val: '3', label: 'LIQUIDATED WAITING', x: W*0.50, y: H*0.72, c: '#ffffff', r: 12 },
+    ];
+
+    stats.forEach((s, i) => {
+      const id = 's'+i;
+      let card = elements.find(e => e.id === id);
+      if (!card) {
+        card = el('card');
+        card.id = id;
+        card.innerHTML = `<div style="font-size:90px; font-weight:900; color:${s.c}">${s.val}</div><div style="font-size:24px; color:#ffffff; margin-top:12px">${s.label}</div>`;
+        card.style.border = '8px solid #000000';
+        card.style.boxShadow = '12px 12px 0px #000000';
+        card.style.background = '#ffffff';
+        card.style.color = '#000000';
+        card.style.width = '340px';
+        card.style.height = '220px';
+        card.style.display = 'flex';
+        card.style.flexDirection = 'column';
+        card.style.justifyContent = 'center';
+        card.style.alignItems = 'center';
+        card.style.textAlign = 'center';
+        card.style.position = 'absolute';
+        stage.appendChild(card);
+      }
+      const delay = i * 0.6;
+      const opacity = lt > delay ? Math.min(1, (lt-delay)/0.4) : 0;
+      const y = s.y + (opacity < 1 ? 300*(1-opacity) : 0);
+      const rot = s.r * opacity;
+      set(card, {
+        opacity, left: s.x + 'px', top: y + 'px',
+        transform: `translate(-50%, -50%) rotate(${rot}deg)`
+      });
+    });
+
+    // Bottom note
+    if (lt > 9) {
+      let note = elements.find(e => e.id === 'note2');
+      if (!note) { note = text('note2', 'THREE POSITIONS WAITED UNTIL LIQUIDATION', W*0.5, H*0.92, 32, '#ffffff', 0); note.id='note2'; }
+      set(note, { opacity: Math.min(1, (lt-9)/0.5) });
+    }
+  }
+
+  // ========================================================
+  // SCENE 3: INTRO (22-32s) — WICK title
+  // ========================================================
+  function scene3(t) {
+    const lt = t - 22; // 0-10
+    if (lt < 0) return;
+
+    // WICK in giant letters
+    const letters = ['W', 'I', 'C', 'K'];
+    letters.forEach((ch, i) => {
+      const id = 'w'+i;
+      let e = elements.find(el => el.id === id);
+      if (!e) { e = text('w', ch, W*0.5, H*0.38, 320, '#ffffff', 0); e.id = id; }
+      const delay = i * 0.4;
+      const opacity = lt > delay ? Math.min(1, (lt-delay)/0.5) : 0;
+      const scale = 0.5 + 0.5 * opacity;
+      const rot = (Math.sin(lt*2 + i) * 6) * (1-opacity);
+      set(e, {
+        opacity, fontSize: (320*scale) + 'px',
+        transform: `translate(-50%, -50%) rotate(${rot}deg)`,
+        color: i === 1 ? '#ff003c' : '#ffffff'
+      });
+    });
+
+    // Subtitle
+    let sub = elements.find(e => e.id === 'sub3');
+    if (!sub) { sub = text('sub3', 'EXIT INTEGRITY FOR HYPERLIQUID', W*0.5, H*0.62, 60, '#ffffff', -2); sub.id='sub3'; }
+    set(sub, { opacity: Math.min(1, (lt-2)/0.5) });
+
+    // Description card
+    if (lt > 3) {
+      let card = elements.find(e => e.id === 'card3');
+      if (!card) {
+        card = el('card3');
+        card.innerHTML = `<div style="font-size:42px; font-weight:900; color:#ff003c; line-height:1.1">DOESN'T CHECK IF A STOP EXISTS</div><div style="font-size:42px; font-weight:900; color:#00e5ff; line-height:1.1; margin-top:16px">PROVES YOUR POSITION IS ACTUALLY PROTECTED</div>`;
+        card.style.border = '10px solid #000000';
+        card.style.boxShadow = '14px 14px 0px #000000';
+        card.style.background = '#ffffff';
+        card.style.color = '#000000';
+        card.style.width = '860px';
+        card.style.padding = '40px';
+        card.style.display = 'flex';
+        card.style.flexDirection = 'column';
+        card.style.position = 'absolute';
+        stage.appendChild(card);
+      }
+      const opacity = Math.min(1, (lt-3)/0.6);
+      const y = H*0.78 + (opacity < 1 ? 200*(1-opacity) : 0);
+      set(card, {
+        opacity, left: W*0.5 + 'px', top: y + 'px',
+        transform: `translate(-50%, -50%) rotate(${-4*opacity}deg)`
+      });
+    }
+
+    // Bottom badge
+    if (lt > 5) {
+      let badge = elements.find(e => e.id === 'badge3');
+      if (!badge) { badge = text('badge3', 'EVEN REALITIES G2 · 576 × 288 MONOCHROME', W*0.5, H*0.94, 28, '#ffffff', 0); badge.id='badge3'; }
+      set(badge, { opacity: Math.min(1, (lt-5)/0.5) });
+    }
+  }
+
+  // ========================================================
+  // SCENE 4 & 5: APP FOOTAGE (32-78s) — Overlay frames
+  // ========================================================
+  function sceneApp(t) {
+    const lt = t - 32; // 0-46
+    if (lt < 0) return;
+
+    // Neon frame around where app footage would be
+    // App footage is full screen, so we overlay neo-brutalist elements on top
+    if (lt < 16) {
+      // UNPROTECTED state overlay
+      let state = elements.find(e => e.id === 'state4');
+      if (!state) { state = text('state4', 'UNPROTECTED', W*0.85, H*0.18, 100, '#ffffff', 15); state.id='state4'; }
+      set(state, { opacity: Math.min(1, lt/0.6), textShadow: '6px 6px 0px #ff003c' });
+
+      let box = elements.find(e => e.id === 'box4');
+      if (!box) { box = rect('box4', W*0.85, H*0.28, 260, 120, '#ffffff'); box.id='box4'; }
+      set(box, { opacity: Math.min(1, lt/0.6), transform: `translate(-50%, -50%) rotate(15deg)` });
+
+      // Exposed text
+      let exp = elements.find(e => e.id === 'exp4');
+      if (!exp) { exp = text('exp4', '0.1 ETH EXPOSED', W*0.85, H*0.42, 56, '#ff003c', -10); exp.id='exp4'; }
+      set(exp, { opacity: Math.min(1, (lt-2)/0.5) });
+    } else if (lt < 32) {
+      // TRIGGERED_NOT_FILLED
+      let state = elements.find(e => e.id === 'state4b');
+      if (!state) { state = text('state4b', 'TRIGGERED NOT FILLED', W*0.85, H*0.18, 100, '#ff003c', -15); state.id='state4b'; }
+      set(state, { opacity: Math.min(1, (lt-16)/0.6), textShadow: '6px 6px 0px #ffffff' });
+
+      // Glitch effect on the text
+      const glitch = Math.sin(lt * 20) > 0.9 ? 8 : 0;
+      set(state, { transform: `translate(-50%, -50%) rotate(${-15 + glitch}deg)` });
+
+      let exp = elements.find(e => e.id === 'exp4b');
+      if (!exp) { exp = text('exp4b', '0.1 ETH STILL EXPOSED', W*0.85, H*0.42, 56, '#ff003c', 8); exp.id='exp4b'; }
+      set(exp, { opacity: Math.min(1, (lt-18)/0.5) });
+
+      // Stop line that doesn't fill
+      if (lt > 20) {
+        let sline = elements.find(e => e.id === 'sline4b');
+        if (!sline) { sline = rect('sline4b', W*0.85, H*0.55, 200, 8, '#ffffff'); sline.id='sline4b'; }
+        set(sline, { opacity: Math.min(1, (lt-20)/0.5), transform: `translate(-50%, -50%) rotate(5deg)` });
+
+        let wick = elements.find(e => e.id === 'wick4b');
+        if (!wick) { wick = rect('wick4b', W*0.85, H*0.55, 10, 100, '#00e5ff'); wick.id='wick4b'; }
+        set(wick, { opacity: Math.min(1, (lt-22)/0.5), top: (H*0.55 + 50) + 'px', transform: `translate(-50%, -50%) rotate(5deg)` });
+      }
+
+      // Preview
+      if (lt > 26) {
+        let prev = elements.find(e => e.id === 'prev4');
+        if (!prev) { prev = text('prev4', 'CLOSE @ 2999', W*0.85, H*0.72, 48, '#00e5ff', 0); prev.id='prev4'; }
+        set(prev, { opacity: Math.min(1, (lt-26)/0.5) });
+      }
+    } else {
+      // Recovery phase - close button slams in
+      let btn = elements.find(e => e.id === 'btn4');
+      if (!btn) {
+        btn = el('btn4');
+        btn.innerHTML = '<div style="font-size:48px; font-weight:900">CLOSE AT MARKET</div>';
+        btn.style.border = '10px solid #000000';
+        btn.style.boxShadow = '14px 14px 0px #000000';
+        btn.style.background = '#ff003c';
+        btn.style.color = '#ffffff';
+        btn.style.width = '520px';
+        btn.style.height = '110px';
+        btn.style.display = 'flex';
+        btn.style.alignItems = 'center';
+        btn.style.justifyContent = 'center';
+        btn.style.position = 'absolute';
+        stage.appendChild(btn);
+      }
+      const delay = 34;
+      const opacity = lt > delay ? Math.min(1, (lt-delay)/0.4) : 0;
+      const y = H*0.86 + (opacity < 1 ? 300*(1-opacity) : 0);
+      set(btn, {
+        opacity, left: W*0.5 + 'px', top: y + 'px',
+        transform: `translate(-50%, -50%) rotate(${8*Math.sin(lt)}deg)`
+      });
+
+      // KEEP LIMIT button
+      if (lt > 36) {
+        let btn2 = elements.find(e => e.id === 'btn4b');
+        if (!btn2) {
+          btn2 = el('btn4b');
+          btn2.innerHTML = '<div style="font-size:36px; font-weight:900">KEEP LIMIT</div>';
+          btn2.style.border = '8px solid #000000';
+          btn2.style.boxShadow = '10px 10px 0px #000000';
+          btn2.style.background = '#ffffff';
+          btn2.style.color = '#000000';
+          btn2.style.width = '340px';
+          btn2.style.height = '80px';
+          btn2.style.display = 'flex';
+          btn2.style.alignItems = 'center';
+          btn2.style.justifyContent = 'center';
+          btn2.style.position = 'absolute';
+          stage.appendChild(btn2);
+        }
+        const opacity2 = Math.min(1, (lt-36)/0.4);
+        set(btn2, {
+          opacity: opacity2, left: (W*0.28) + 'px', top: (H*0.86) + 'px',
+          transform: `translate(-50%, -50%) rotate(${-8}deg)`
+        });
+      }
+
+      // FLAT VERIFIED slams in at the end
+      if (lt > 42) {
+        let flat = elements.find(e => e.id === 'flat4');
+        if (!flat) { flat = text('flat4', 'FLAT VERIFIED', W*0.5, H*0.5, 220, '#00e5ff', 0); flat.id='flat4'; }
+        set(flat, { opacity: Math.min(1, (lt-42)/0.4), transform: `translate(-50%, -50%) scale(${0.5 + 0.5*Math.min(1,(lt-42)/0.3)}) rotate(${-5*Math.sin(lt*4)}deg)` });
+      }
+    }
+  }
+
+  // ========================================================
+  // SCENE 6: CLOSE (78-102s) — Final
+  // ========================================================
+  function scene6(t) {
+    const lt = t - 78; // 0-24
+    if (lt < 0) return;
+
+    // WICK
+    let logo = elements.find(e => e.id === 'logo6');
+    if (!logo) { logo = text('logo6', 'WICK', W*0.5, H*0.35, 400, '#ffffff', 0); logo.id='logo6'; }
+    set(logo, { opacity: Math.min(1, lt/0.5), transform: `translate(-50%, -50%) rotate(${Math.sin(lt*2)*4}deg)` });
+
+    // Tagline
+    let tag = elements.find(e => e.id === 'tag6');
+    if (!tag) { tag = text('tag6', 'A STOP-LOSS IS NOT PROOF YOU EXITED', W*0.5, H*0.62, 72, '#ffffff', -6); tag.id='tag6'; }
+    set(tag, { opacity: Math.min(1, (lt-1)/0.5) });
+
+    // FLAT VERIFIED badge
+    if (lt > 3) {
+      let badge = elements.find(e => e.id === 'badge6');
+      if (!badge) {
+        badge = el('badge6');
+        badge.innerHTML = '<div style="font-size:110px; font-weight:900">FLAT VERIFIED</div>';
+        badge.style.border = '12px solid #00e5ff';
+        badge.style.boxShadow = '16px 16px 0px #000000';
+        badge.style.background = '#00e5ff';
+        badge.style.color = '#000000';
+        badge.style.width = '720px';
+        badge.style.padding = '50px';
+        badge.style.display = 'flex';
+        badge.style.alignItems = 'center';
+        badge.style.justifyContent = 'center';
+        badge.style.position = 'absolute';
+        stage.appendChild(badge);
+      }
+      set(badge, { opacity: Math.min(1, (lt-3)/0.5), left: W*0.5 + 'px', top: H*0.82 + 'px', transform: `translate(-50%, -50%) rotate(${4*Math.sin(lt*3)}deg)` });
+    }
+  }
+
+  // ========================================================
+  // Main seek function
+  // ========================================================
+  window.seek = async (t) => {
+    // Clamp
+    if (t < 0) t = 0;
+    if (t > 102) t = 102;
+
+    clear();
+
+    if (t < 10) scene1(t);
+    else if (t < 22) scene2(t);
+    else if (t < 32) scene3(t);
+    else if (t < 78) sceneApp(t);
+    else scene6(t);
+
+    // Add film grain / scanline overlay
+    if (!elements.find(e => e.id === 'grain')) {
+      const grain = el('grain');
+      grain.style.position = 'absolute';
+      grain.style.top = '0'; grain.style.left = '0';
+      grain.style.width = '100%'; grain.style.height = '100%';
+      grain.style.opacity = '0.06';
+      grain.style.background = 'linear-gradient(rgba(0,0,0,0.1) 50%, transparent 50%), linear-gradient(90deg, rgba(0,0,0,0.1) 50%, transparent 50%)';
+      grain.style.backgroundSize = '100% 4px, 4px 100%';
+      grain.style.pointerEvents = 'none';
+      grain.id = 'grain';
+      stage.appendChild(grain);
+    }
+  };
+
+  window.ready = true;
+</script>
+</body>
+</html>
