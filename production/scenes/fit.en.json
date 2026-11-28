@@ -1,0 +1,100 @@
+{
+  "tag": "en",
+  "voice": "en-us",
+  "rate": 170,
+  "totalDriftMs": 366,
+  "overruns": [
+    {
+      "scene": 1,
+      "atMs": 9000,
+      "sceneEndMs": 20000,
+      "spokenMs": 11186,
+      "overrunMs": 186,
+      "text": "Stop-limit orders can trigger and rest unfilled. On 526 orders, only 13 percent filled within one second. Some positions waited until liquidation."
+    },
+    {
+      "scene": 4,
+      "atMs": 40000,
+      "sceneEndMs": 50000,
+      "spokenMs": 10180,
+      "overrunMs": 180,
+      "text": "The stop triggered at 2999 but never filled. Zero point one ETH still exposed. WICK previews the execution from the order book."
+    }
+  ],
+  "lines": [
+    {
+      "scene": 0,
+      "atMs": 0,
+      "sceneEndMs": 9000,
+      "spokenMs": 4914,
+      "overrunMs": 0,
+      "text": "You set a stop-loss. The market hit it. But your position never closed."
+    },
+    {
+      "scene": 1,
+      "atMs": 9000,
+      "sceneEndMs": 20000,
+      "spokenMs": 11186,
+      "overrunMs": 186,
+      "text": "Stop-limit orders can trigger and rest unfilled. On 526 orders, only 13 percent filled within one second. Some positions waited until liquidation."
+    },
+    {
+      "scene": 2,
+      "atMs": 20000,
+      "sceneEndMs": 30000,
+      "spokenMs": 9431,
+      "overrunMs": 0,
+      "text": "Meet WICK. Exit-integrity for Hyperliquid traders. It doesn't just check if a stop exists. It proves your position is actually protected."
+    },
+    {
+      "scene": 3,
+      "atMs": 30000,
+      "sceneEndMs": 40000,
+      "spokenMs": 9676,
+      "overrunMs": 0,
+      "text": "Here's a live position. Zero point one ETH long on Hyperliquid testnet. No protective exit orders. WICK sees it immediately — unprotected."
+    },
+    {
+      "scene": 4,
+      "atMs": 40000,
+      "sceneEndMs": 50000,
+      "spokenMs": 10180,
+      "overrunMs": 180,
+      "text": "The stop triggered at 2999 but never filled. Zero point one ETH still exposed. WICK previews the execution from the order book."
+    },
+    {
+      "scene": 5,
+      "atMs": 50000,
+      "sceneEndMs": 58000,
+      "spokenMs": 3386,
+      "overrunMs": 0,
+      "text": "The preview is within your slippage limit. You confirm."
+    },
+    {
+      "scene": 6,
+      "atMs": 58000,
+      "sceneEndMs": 75000,
+      "spokenMs": 6462,
+      "overrunMs": 0,
+      "text": "WICK closes at market and re-fetches the exchange to verify — never trusting an API response alone."
+    },
+    {
+      "scene": 7,
+      "atMs": 75000,
+      "sceneEndMs": 82000,
+      "spokenMs": 2586,
+      "overrunMs": 0,
+      "text": "A stop-loss is not proof that you exited."
+    },
+    {
+      "scene": 8,
+      "atMs": 82000,
+      "sceneEndMs": 100000,
+      "spokenMs": 5516,
+      "overrunMs": 0,
+      "text": "WICK proves it. Independent exit-state verification. Before you think you're safe."
+    }
+  ],
+  "narration": "/Users/ikhaisoshuare/Downloads/EVEN REALITIES/fillguard/production/scenes/narration.en.m4a",
+  "captions": "/Users/ikhaisoshuare/Downloads/EVEN REALITIES/fillguard/production/scenes/captions.en.srt"
+}

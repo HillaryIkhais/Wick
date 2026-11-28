@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>WICK — Motion Design</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { width: 100vw; height: 100vh; overflow: hidden; background: #0a0a0b; color: #ffffff; font-family: 'Courier New', Courier, monospace; }
+  .screen { width: 100%; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; position: relative; }
+  .fade-in { animation: fadeIn 1s ease-out forwards; }
+  .fade-out { animation: fadeOut 1s ease-in forwards; }
+  .slide-up { animation: slideUp 0.8s cubic-bezier(0.23, 1, 0.32, 1) forwards; }
+  @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes fadeOut { from { opacity: 1; } to { opacity: 0; } }
+  @keyframes slideUp { from { opacity: 0; transform: translateY(30px); } to { opacity: 1; transform: translateY(0); } }
+  .amber { color: #ffb74d; }
+  .white { color: #ffffff; }
+  .gray { color: #888888; }
+  h1 { font-size: 140px; font-weight: bold; letter-spacing: -4px; line-height: 0.9; }
+  h2 { font-size: 48px; font-weight: normal; letter-spacing: -1px; margin-top: 20px; }
+  p { font-size: 24px; line-height: 1.6; margin-top: 30px; max-width: 900px; text-align: center; }
+  .badge { display: inline-block; padding: 12px 24px; border: 2px solid; border-radius: 4px; font-size: 18px; margin-top: 20px; }
+  .badge.amber { border-color: #ffb74d; color: #ffb74d; }
+  .badge.white { border-color: #ffffff; color: #ffffff; }
+  .stat { font-size: 64px; font-weight: bold; color: #ffb74d; margin: 10px 0; }
+  .stat-label { font-size: 20px; color: #888888; margin-top: 4px; }
+  .stats-grid { display: flex; gap: 60px; margin-top: 40px; }
+  .stat-item { text-align: center; }
+  .candle { width: 4px; height: 200px; background: linear-gradient(to bottom, #ffffff 0%, #ffb74d 100%); position: absolute; top: 50%; transform: translateY(-50%); }
+  .candle-wick { width: 4px; height: 80px; background: #ffb74d; position: absolute; top: calc(50% - 40px); }
+  .candle-body { width: 60px; height: 40px; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.2); position: absolute; top: 50%; transform: translate(-50%, -50%); border-radius: 4px; }
+  .stop-line { width: 400px; height: 2px; background: #ffb74d; position: absolute; top: 50%; transform: translateY(-50%); }
+  .text-reveal { overflow: hidden; }
+  .text-reveal span { display: inline-block; transform: translateY(100%); animation: revealText 0.6s cubic-bezier(0.23, 1, 0.32, 1) forwards; }
+  @keyframes revealText { to { transform: translateY(0); } }
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<script>
+  window.seek = async (t) => {
+    const stage = document.getElementById('stage');
+    
+    // Clear stage
+    stage.innerHTML = '';
+    
+    // Scene 1: Hook (0-9s) - Candlestick wick piercing stop line
+    if (t >= 0 && t < 9) {
+      const screen = document.createElement('div');
+      screen.className = 'screen fade-in';
+      screen.style.opacity = Math.min(1, t / 1);
+      
+      // Candlestick
+      const candle = document.createElement('div');
+      candle.className = 'candle';
+      candle.style.left = '50%';
+      candle.style.transform = 'translate(-50%, -50%)';
+      
+      const wick = document.createElement('div');
+      wick.className = 'candle-wick';
+      wick.style.left = '50%';
+      wick.style.transform = 'translate(-50%, -50%)';
+      
+      const body = document.createElement('div');
+      body.className = 'candle-body';
+      body.style.left = '50%';
+      
+      // Stop line
+      const stopLine = document.createElement('div');
+      stopLine.className = 'stop-line';
+      stopLine.style.left = '50%';
+      stopLine.style.transform = 'translate(-50%, -50%)';
+      
+      // Text
+      const title = document.createElement('h1');
+      title.className = 'fade-in';
+      title.style.opacity = Math.min(1, (t - 1) / 1);
+      title.innerHTML = '<span class="amber">STOP</span> <span class="white">TRIGGERED</span>';
+      
+      const subtitle = document.createElement('h2');
+      subtitle.className = 'slide-up';
+      subtitle.style.opacity = Math.min(1, (t - 2) / 1);
+      subtitle.innerHTML = '<span class="amber">NOT</span> <span class="white">FILLED</span>';
+      
+      screen.appendChild(stopLine);
+      screen.appendChild(candle);
+      screen.appendChild(wick);
+      screen.appendChild(body);
+      screen.appendChild(title);
+      screen.appendChild(subtitle);
+      stage.appendChild(screen);
+    }
+    
+    // Scene 2: Problem statistics (9-20s)
+    else if (t >= 9 && t < 20) {
+      const screen = document.createElement('div');
+      screen.className = 'screen';
+      screen.style.opacity = Math.min(1, (t - 9) / 1);
+      
+      const title = document.createElement('h1');
+      title.style.opacity = Math.min(1, (t - 9) / 1);
+      title.innerHTML = 'STOP LIMIT <span class="amber">ORDERS</span>';
+      title.style.marginBottom = '40px';
+      
+      const stats = document.createElement('div');
+      stats.className = 'stats-grid';
+      
+      const stat1 = document.createElement('div');
+      stat1.className = 'stat-item';
+      stat1.innerHTML = `<div class="stat" style="opacity:${Math.min(1,(t-10)/1)}">${t >= 10 ? '526' : ''}</div><div class="stat-label" style="opacity:${Math.min(1,(t-10)/1)}">Orders analyzed</div>`;
+      
+      const stat2 = document.createElement('div');
+      stat2.className = 'stat-item';
+      stat2.innerHTML = `<div class="stat" style="opacity:${Math.min(1,(t-11)/1)}">${t >= 11 ? '13%' : ''}</div><div class="stat-label" style="opacity:${Math.min(1,(t-11)/1)}">Filled within 1 second</div>`;
+      
+      const stat3 = document.createElement('div');
+      stat3.className = 'stat-item';
+      stat3.innerHTML = `<div class="stat" style="opacity:${Math.min(1,(t-12)/1)}">${t >= 12 ? '57%' : ''}</div><div class="stat-label" style="opacity:${Math.min(1,(t-12)/1)}">Filled within 1 minute</div>`;
+      
+      const stat4 = document.createElement('div');
+      stat4.className = 'stat-item';
+      stat4.innerHTML = `<div class="stat" style="opacity:${Math.min(1,(t-13)/1)}">${t >= 13 ? '3' : ''}</div><div class="stat-label" style="opacity:${Math.min(1,(t-13)/1)}">Liquidated while waiting</div>`;
+      
+      stats.appendChild(stat1);
+      stats.appendChild(stat2);
+      stats.appendChild(stat3);
+      stats.appendChild(stat4);
+      
+      screen.appendChild(title);
+      screen.appendChild(stats);
+      stage.appendChild(screen);
+    }
+    
+    // Scene 3: Product intro (20-30s)
+    else if (t >= 20 && t < 30) {
+      const screen = document.createElement('div');
+      screen.className = 'screen';
+      screen.style.opacity = Math.min(1, (t - 20) / 1);
+      
+      const logo = document.createElement('h1');
+      logo.style.opacity = Math.min(1, (t - 20) / 1);
+      logo.innerHTML = '<span class="white">W</span><span class="amber">ICK</span>';
+      logo.style.marginBottom = '20px';
+      
+      const subtitle = document.createElement('h2');
+      subtitle.style.opacity = Math.min(1, (t - 21) / 1);
+      subtitle.innerHTML = 'Exit integrity for Hyperliquid traders';
+      subtitle.style.marginBottom = '40px';
+      
+      const desc = document.createElement('p');
+      desc.style.opacity = Math.min(1, (t - 22) / 1);
+      desc.innerHTML = "It doesn't just check if a stop exists.<br>It proves your position is actually protected.";
+      
+      const badge = document.createElement('div');
+      badge.className = 'badge amber';
+      badge.style.opacity = Math.min(1, (t - 24) / 1);
+      badge.textContent = 'Even Realities G2 · 576 × 288 Monochrome';
+      
+      screen.appendChild(logo);
+      screen.appendChild(subtitle);
+      screen.appendChild(desc);
+      screen.appendChild(badge);
+      stage.appendChild(screen);
+    }
+    
+    // Scene 6: Close (75-100s)
+    else if (t >= 75 && t <= 100) {
+      const screen = document.createElement('div');
+      screen.className = 'screen';
+      screen.style.opacity = Math.min(1, (t - 75) / 1);
+      
+      const logo = document.createElement('h1');
+      logo.style.opacity = Math.min(1, (t - 75) / 1);
+      logo.innerHTML = '<span class="white">W</span><span class="amber">ICK</span>';
+      logo.style.marginBottom = '30px';
+      
+      const tagline = document.createElement('h2');
+      tagline.style.opacity = Math.min(1, (t - 76) / 1);
+      tagline.innerHTML = 'A stop-loss is not proof<br>that you exited.';
+      tagline.style.marginBottom = '40px';
+      
+      const verified = document.createElement('div');
+      verified.className = 'badge amber';
+      verified.style.opacity = Math.min(1, (t - 78) / 1);
+      verified.textContent = 'FLAT VERIFIED';
+      
+      screen.appendChild(logo);
+      screen.appendChild(tagline);
+      screen.appendChild(verified);
+      stage.appendChild(screen);
+    }
+    
+    // Between scenes: black
+    else {
+      stage.innerHTML = '';
+    }
+  };
+  
+  window.ready = true;
+</script>
+</body>
+</html>

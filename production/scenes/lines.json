@@ -1,0 +1,50 @@
+{
+  "tag": "en",
+  "lines": [
+    {
+      "atMs": 0,
+      "endMs": 9000,
+      "text": "You set a stop-loss. The market hit it. But your position never closed."
+    },
+    {
+      "atMs": 9000,
+      "endMs": 20000,
+      "text": "Stop-limit orders can trigger and rest unfilled. On 526 orders, only 13 percent filled within one second. Some positions waited until liquidation."
+    },
+    {
+      "atMs": 20000,
+      "endMs": 30000,
+      "text": "Meet WICK. Exit-integrity for Hyperliquid traders. It doesn't just check if a stop exists. It proves your position is actually protected."
+    },
+    {
+      "atMs": 30000,
+      "endMs": 40000,
+      "text": "Here's a live position. Zero point one ETH long on Hyperliquid testnet. No protective exit orders. WICK sees it immediately — unprotected."
+    },
+    {
+      "atMs": 40000,
+      "endMs": 50000,
+      "text": "The stop triggered at 2999 but never filled. Zero point one ETH still exposed. WICK previews the execution from the order book."
+    },
+    {
+      "atMs": 50000,
+      "endMs": 58000,
+      "text": "The preview is within your slippage limit. You confirm."
+    },
+    {
+      "atMs": 58000,
+      "endMs": 75000,
+      "text": "WICK closes at market and re-fetches the exchange to verify — never trusting an API response alone."
+    },
+    {
+      "atMs": 75000,
+      "endMs": 82000,
+      "text": "A stop-loss is not proof that you exited."
+    },
+    {
+      "atMs": 82000,
+      "endMs": 100000,
+      "text": "WICK proves it. Independent exit-state verification. Before you think you're safe."
+    }
+  ]
+}

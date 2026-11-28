@@ -1,0 +1,34 @@
+{
+  "base": "wick-demo-take",
+  "viewport": {
+    "width": 1920,
+    "height": 1080
+  },
+  "timeline": [
+    {
+      "index": 0,
+      "atMs": 0,
+      "endMs": 9000,
+      "say": "UNPROTECTED state — hook"
+    },
+    {
+      "index": 1,
+      "atMs": 9000,
+      "endMs": 50000,
+      "say": "TRIGGERED_NOT_FILLED detection"
+    },
+    {
+      "index": 2,
+      "atMs": 50000,
+      "endMs": 75000,
+      "say": "CLOSE AT MARKET → FLAT_VERIFIED"
+    },
+    {
+      "index": 3,
+      "atMs": 75000,
+      "endMs": 100000,
+      "say": "WICK tagline close"
+    }
+  ],
+  "durationMs": 100000
+}

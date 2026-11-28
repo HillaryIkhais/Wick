@@ -1,0 +1,35 @@
+1
+00:00:00,000 --> 00:00:04,914
+You set a stop-loss. The market hit it. But your position never closed.
+
+2
+00:00:09,000 --> 00:00:20,000
+Stop-limit orders can trigger and rest unfilled. On 526 orders, only 13 percent filled within one second. Some positions waited until liquidation.
+
+3
+00:00:20,000 --> 00:00:29,431
+Meet WICK. Exit-integrity for Hyperliquid traders. It doesn't just check if a stop exists. It proves your position is actually protected.
+
+4
+00:00:30,000 --> 00:00:39,676
+Here's a live position. Zero point one ETH long on Hyperliquid testnet. No protective exit orders. WICK sees it immediately — unprotected.
+
+5
+00:00:40,000 --> 00:00:50,000
+The stop triggered at 2999 but never filled. Zero point one ETH still exposed. WICK previews the execution from the order book.
+
+6
+00:00:50,000 --> 00:00:53,386
+The preview is within your slippage limit. You confirm.
+
+7
+00:00:58,000 --> 00:01:04,462
+WICK closes at market and re-fetches the exchange to verify — never trusting an API response alone.
+
+8
+00:01:15,000 --> 00:01:17,586
+A stop-loss is not proof that you exited.
+
+9
+00:01:22,000 --> 00:01:27,516
+WICK proves it. Independent exit-state verification. Before you think you're safe.
