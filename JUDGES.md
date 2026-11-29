@@ -11,8 +11,8 @@ Hyperliquid stop-limit orders can trigger and rest unfilled. The trader sees a s
 ## The 60-second demo
 
 1. Open http://localhost:3000 (or the deployed URL)
-2. Screen shows: **TRIGGERED_NOT_FILLED — ETH — 0.30 ETH — EXPOSURE: 0.30 ETH**
-3. Preview: "CLOSE @ 2999.90 (within 500 ppm slippage)"
+2. Screen shows: **TRIGGERED_NOT_FILLED — ETH — positionValue / 3000 USD — EXPOSURE: same**
+3. Preview: "CLOSE @ price (within 500 ppm slippage)"
 4. Tap **CLOSE AT MARKET**
 5. Screen shows: **FLAT_VERIFIED — Position closed on exchange**
 

@@ -3,6 +3,10 @@
 // This module provides actual G2 display and input capabilities
 // for the WICK trading companion application.
 // Integrates with @evenrealities/even_hub_sdk v0.0.16
+//
+// NOTE: In mock mode (WICK_MOCK=1 or no flutter_inappwebview), button events
+// are simulated. For real G2 testing, use the Even Hub Simulator at:
+// https://hub.evenrealities.com/simulator
 
 import {
   waitForEvenAppBridge,
@@ -20,6 +24,7 @@ export class WickG2Bridge {
   private mockMode = false;
   private eventHandlers: Map<number, () => void> = new Map();
   private buttonCounter = 1;
+  private unsubscribeFunctions: (() => void)[] = [];
 
   async init(mode: 'live' | 'mock' = 'live'): Promise<void> {
     try {
@@ -36,7 +41,7 @@ export class WickG2Bridge {
       
       console.log('[WICK-G2] Bridge connected');
       
-      // Set up event listeners for G2 events
+      // Set up event listeners for G2 events using SDK's documented mechanism
       this.setupEvenHubEventListeners();
       
     } catch (error) {
@@ -49,43 +54,55 @@ export class WickG2Bridge {
   private setupEvenHubEventListeners(): void {
     if (!this.bridge) return;
 
-      // Listen for button taps via custom event on window
-      // The Even Hub SDK dispatches events through the bridge
-      const handleEvent = (event: Event) => {
-        try {
-          const target = event.target as Window;
-          const customEvent = event as CustomEvent<string>;
+    // Listen for EvenHub events via the bridge's event system
+    // Per SDK docs: bridge.onEvenHubEvent(callback) receives EvenHubEvent objects
+    const handleEvenHubEvent = (event: any) => {
+      try {
+        // Parse the event using the SDK's utility
+        const parsedEvent = evenHubEventFromJson(event);
+        
+        if (parsedEvent.menuItemClickEvent) {
+          const clickEvent = parsedEvent.menuItemClickEvent as MenuItemClickEvent;
+          const itemID = clickEvent.itemID;
+          if (itemID === undefined) return;
           
-          // Parse the event data
-          const jsonData = customEvent.detail || JSON.stringify({
-            menuItemClickEvent: null
-          });
+          console.log('[WICK-G2] Button tapped, itemID:', itemID);
           
-          const parsedEvent = evenHubEventFromJson(jsonData);
-          
-          if (parsedEvent.menuItemClickEvent) {
-            const clickEvent = parsedEvent.menuItemClickEvent as MenuItemClickEvent;
-            const itemID = clickEvent.itemID ?? 0;
-            if (itemID === undefined) return;
-            console.log('[WICK-G2] Button tapped, itemID:', itemID);
-            
-            // Trigger registered handler
-            const handler = this.eventHandlers.get(itemID);
-            if (handler) {
-              handler();
-            }
+          // Trigger registered handler
+          const handler = this.eventHandlers.get(itemID);
+          if (handler) {
+            handler();
           }
-        } catch (error) {
-          console.error('[WICK-G2] Event handling error:', error);
         }
-      };
+      } catch (error) {
+        console.error('[WICK-G2] Event handling error:', error);
+      }
+    };
 
-      // In a real G2 environment, events are dispatched via the bridge
-      // We'll set up a simplified event system for the demo
-      (window as any).__wick_g2_handlers = {
-        ...(window as any).__wick_g2_handlers,
-        [Symbol.for('wick_g2_button_tap')]: handleEvent
-      };
+    // Register with the bridge using the SDK's event system
+    // This is the proper way to receive menuItemClickEvent according to SDK docs
+    if (this.bridge.onEvenHubEvent) {
+      this.unsubscribeFunctions.push(
+        this.bridge.onEvenHubEvent(handleEvenHubEvent)
+      );
+    }
+    
+    // Also listen to window BridgeEvent for device status
+    const handleDeviceStatus = (event: Event) => {
+      console.log('[WICK-G2] Device status event:', event);
+    };
+
+    window.addEventListener(BridgeEvent.DeviceStatusChanged, handleDeviceStatus);
+    window.addEventListener(BridgeEvent.BridgeReady, () => {
+      console.log('[WICK-G2] Bridge ready event received');
+    });
+
+    this.unsubscribeFunctions.push(() => {
+      window.removeEventListener(BridgeEvent.DeviceStatusChanged, handleDeviceStatus);
+    });
+    this.unsubscribeFunctions.push(() => {
+      window.removeEventListener(BridgeEvent.BridgeReady, () => {});
+    });
   }
 
   async renderWICKDisplay(state: {
@@ -228,6 +245,12 @@ export class WickG2Bridge {
 
   get isMockMode(): boolean {
     return this.mockMode;
+  }
+
+  // Cleanup function for when component unmounts
+  destroy(): void {
+    this.unsubscribeFunctions.forEach(unsub => unsub());
+    this.unsubscribeFunctions = [];
   }
 }
 
