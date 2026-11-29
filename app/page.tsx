@@ -1,7 +1,7 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
-import type { ChainState } from "../lib/protocol/types";
+import { useState, useEffect, useCallback, useRef } from "react";
+import { wickG2 } from "../lib/even-hub";
 
 type ExitState =
   | "UNPROTECTED"
@@ -19,27 +19,9 @@ interface WICKState {
   remainingExposure: string;
   exitOrderCount: number;
   reason: string;
-  exitOrders: Array<{
-    orderId: number;
-    side: string;
-    px: string;
-    sz: string;
-    remainingSz: string;
-    status: string;
-    reduceOnly: boolean;
-    isTrigger?: boolean;
-  }>;
-  triggeredNotFilled: { detected: boolean; evidence: Record<string, unknown> } | null;
-  executionPreview: {
-    recommendedAction: "close_at_market" | "keep_limit";
-    estFillPx: string;
-    estSlippage: string;
-    maxSlippage: string;
-    withinSlippage: boolean;
-  } | null;
+  mockMode: boolean;
   loading: boolean;
   error: string | null;
-  mockMode: boolean;
 }
 
 const INITIAL_STATE: WICKState = {
@@ -51,31 +33,72 @@ const INITIAL_STATE: WICKState = {
   remainingExposure: "0",
   exitOrderCount: 0,
   reason: "Not connected",
-  exitOrders: [],
-  triggeredNotFilled: null,
-  executionPreview: null,
-  loading: false,
-  error: null,
   mockMode: false,
+  loading: true,
+  error: null,
 };
 
 export default function WICKPage() {
   const [state, setState] = useState<WICKState>(INITIAL_STATE);
   const [recovering, setRecovering] = useState(false);
-  const [recoveryResult, setRecoveryResult] = useState<{
-    success: boolean;
-    action?: "close_at_market" | "keep_limit";
-    verified: boolean;
-    flatVerified: boolean;
-    orderId?: number;
-    error?: string;
-    evidence?: Record<string, unknown>;
-  } | null>(null);
+  const closeButtonIdRef = useRef<number | null>(null);
+  const keepLimitButtonIdRef = useRef<number | null>(null);
+
+  // Initialize Even Hub bridge on mount
+  useEffect(() => {
+    const initG2 = async () => {
+      await wickG2.init(process.env.NEXT_PUBLIC_WICK_MOCK === "1" ? "mock" : "live");
+      
+      // Set up event listener for G2 button taps
+      // In live mode, buttons are rendered on G2 via menuObject
+      // Button IDs are assigned dynamically during renderWICKDisplay
+      if (!wickG2.isMockMode && wickG2.isInitialized) {
+        // Register handlers for close_at_market (button ID 2) and keep_limit (button ID 3)
+        // These IDs will match the buttonCounter in wickG2.renderWICKDisplay
+        const unsubscribe1 = wickG2.onButtonTap(10, () => {
+          console.log('[WICK-G2] Close button tapped');
+          handleRecover("close_at_market");
+        });
+        
+        const unsubscribe2 = wickG2.onButtonTap(11, () => {
+          console.log('[WICK-G2] Keep limit button tapped');
+          handleRecover("keep_limit");
+        });
+
+        // Store refs for potential cleanup
+        closeButtonIdRef.current = 10;
+        keepLimitButtonIdRef.current = 11;
+        
+        // Cleanup on unmount
+        return () => {
+          unsubscribe1();
+          unsubscribe2();
+        };
+      }
+      
+      // Initial reconcile
+      reconcile();
+
+      // Poll every 5 seconds
+      const timer = setInterval(reconcile, 5000);
+
+      return () => clearInterval(timer);
+    };
+
+    initG2();
+  }, []);
 
   const reconcile = useCallback(async () => {
-    setState((s) => ({ ...s, loading: true, error: null }));
+    setState(s => ({ ...s, loading: true, error: null }));
+    
     try {
-      const res = await fetch("/api/reconcile", {
+      const isMock = process.env.NEXT_PUBLIC_WICK_MOCK === "1";
+      
+      const endpoint = process.env.NEXT_PUBLIC_WICK_MOCK === "1" 
+        ? "/api/reconcile" 
+        : "/api/reconcile";
+
+      const res = await fetch(endpoint, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ user: "0xdemo", coin: "ETH" }),
@@ -87,24 +110,36 @@ export default function WICKPage() {
 
       const data = await res.json();
 
-      setState({
+      const newState: WICKState = {
         state: data.state as ExitState,
-        coin: data.coin,
-        positionSize: data.gap?.positionSize ?? "0",
-        entryPx: data.entryPx ?? "0",
-        coveredSz: data.gap?.totalCoveredSz ?? "0",
-        remainingExposure: data.gap?.remainingExposure ?? "0",
-        exitOrderCount: data.gap?.exitOrderCount ?? 0,
-        reason: data.gap?.reason ?? data.reason ?? "",
-        exitOrders: data.exitOrders,
-        triggeredNotFilled: data.triggeredNotFilled,
-        executionPreview: data.executionPreview,
+        coin: data.coin || "ETH",
+        positionSize: data.gap?.positionSize || "0",
+        entryPx: data.entryPx || "0",
+        coveredSz: data.gap?.totalCoveredSz || "0",
+        remainingExposure: data.gap?.remainingExposure || "0",
+        exitOrderCount: data.gap?.exitOrderCount || 0,
+        reason: data.gap?.reason || data.reason || "No data",
+        mockMode: data.mockMode ?? isMock,
         loading: false,
         error: null,
-        mockMode: data.mockMode ?? false,
+      };
+
+      setState(newState);
+
+      // Update G2 display
+      await wickG2.renderWICKDisplay({
+        exitState: newState.state,
+        coin: newState.coin,
+        positionSize: newState.positionSize,
+        positionEntry: newState.entryPx,
+        coveredSize: newState.coveredSz,
+        remainingExposure: newState.remainingExposure,
+        reason: newState.reason,
+        mockMode: newState.mockMode,
       });
+
     } catch (err) {
-      setState((s) => ({
+      setState(s => ({
         ...s,
         loading: false,
         error: err instanceof Error ? err.message : "Unknown error",
@@ -112,16 +147,9 @@ export default function WICKPage() {
     }
   }, []);
 
-  useEffect(() => {
-    reconcile();
-    const timer = setInterval(reconcile, 5000);
-    return () => clearInterval(timer);
-  }, [reconcile]);
-
   const handleRecover = async (action: "close_at_market" | "keep_limit") => {
     setRecovering(true);
-    setRecoveryResult(null);
-
+    
     try {
       const body: Record<string, unknown> = {
         user: "0xdemo",
@@ -141,182 +169,103 @@ export default function WICKPage() {
       });
 
       const data = await res.json();
-
-      setRecoveryResult({
-        success: data.success ?? false,
-        action: data.action,
-        verified: data.verified ?? false,
-        flatVerified: data.flatVerified ?? false,
-        orderId: data.orderId,
-        error: data.error,
-        evidence: data.evidence,
-      });
-
-      await reconcile();
+      
+      if (data.flatVerified) {
+        setState(s => ({
+          ...s,
+          state: "FLAT_VERIFIED",
+          positionSize: "0",
+          coveredSz: "0",
+          remainingExposure: "0",
+          reason: "Position closed on exchange",
+        }));
+      }
     } catch (err) {
-      setRecoveryResult({
-        success: false,
-        verified: false,
-        flatVerified: false,
-        error: err instanceof Error ? err.message : "Recovery failed",
-      });
+      console.error("Recovery failed:", err);
     } finally {
       setRecovering(false);
     }
   };
 
-  const isUnprotected = state.state === "UNPROTECTED";
-  const isUnderCovered = state.state === "UNDER_COVERED";
-  const isTriggeredNotFilled = state.state === "TRIGGERED_NOT_FILLED";
-  const isPartiallyExited = state.state === "PARTIALLY_EXITED";
-  const isFlat = state.state === "FLAT_VERIFIED";
+  // Fallback buttons for browser preview (not on actual G2)
+  const showBrowserButtons = !wickG2.isMockMode && wickG2.isInitialized && 
+    (state.state === "UNPROTECTED" || 
+     state.state === "UNDER_COVERED" || 
+     state.state === "TRIGGERED_NOT_FILLED" ||
+     state.state === "PARTIALLY_EXITED");
 
-  const showCloseButton =
-    isUnprotected || isUnderCovered || isTriggeredNotFilled || isPartiallyExited;
+  if (state.loading) {
+    return (
+      <div className="g2-screen">
+        <div className="g2-content">Loading WICK...</div>
+      </div>
+    );
+  }
 
-  const canCloseAtMarket =
-    showCloseButton &&
-    state.executionPreview?.withinSlippage !== false;
+  const showCloseButton = 
+    state.state === "UNPROTECTED" || 
+    state.state === "UNDER_COVERED" || 
+    state.state === "TRIGGERED_NOT_FILLED" ||
+    state.state === "PARTIALLY_EXITED";
 
   return (
-    <div className="flex items-center justify-center bg-mono-bg text-mono-fg w-full h-full overflow-hidden">
-      <div className="g2-screen">
-        {/* Header */}
-        <div className="g2-header">
-          <div className="flex items-center gap-2">
-            <span className="g2-title">WICK</span>
-            <span className="g2-subtitle">· HYPERLIQUID TESTNET</span>
-          </div>
-          <div className="flex items-center gap-1">
-            <span className="w-1 h-1 rounded-full bg-mono-dim"></span>
-            <span className="text-[10px] text-mono-dim uppercase tracking-wider">
-              {state.mockMode ? "MOCK" : "LIVE"}
-            </span>
-          </div>
-        </div>
-
-        {/* Error */}
-        {state.error && (
-          <div className="g2-reason">ERROR: {state.error}</div>
-        )}
-
-        {/* State */}
-        <div className={`g2-status ${state.mockMode ? "g2-status-verifying" : ""}`}>
-          {state.state}
-        </div>
-
-        {/* Coin */}
-        <div className="g2-detail">
-          <span className="g2-detail-label">COIN</span>
-          <div className="g2-detail-value">{state.coin}</div>
-        </div>
-
-        {/* Position */}
-        <div className="g2-detail">
-          <span className="g2-detail-label">POSITION</span>
-          <div className="g2-detail-value">{state.positionSize}</div>
-        </div>
-
-        {/* Entry */}
-        <div className="g2-detail">
-          <span className="g2-detail-label">ENTRY</span>
-          <div className="g2-detail-value">{state.entryPx}</div>
-        </div>
-
-        {/* Covered */}
-        <div className="g2-detail">
-          <span className="g2-detail-label">COVERED</span>
-          <div className="g2-detail-value">{state.coveredSz}</div>
-        </div>
-
-        {/* Remaining exposure */}
-        <div className="g2-detail">
-          <span className="g2-detail-label">EXPOSURE</span>
-          <div className="g2-detail-value">{state.remainingExposure}</div>
-        </div>
-
-        {/* Triggered-not-filled flag */}
-        {state.triggeredNotFilled?.detected && (
-          <div className="g2-reason">
-            TRIGGERED, NOT FILLED — stop activated but exposure remains.
-          </div>
-        )}
-
-        {/* Reason */}
-        <div className="g2-reason">{state.reason}</div>
-
-        {/* Execution preview */}
-        {state.executionPreview && (
-          <div className="g2-detail">
-            <span className="g2-detail-label">PREVIEW</span>
-            <div className="g2-detail-value">
-              {state.executionPreview.recommendedAction === "close_at_market"
-                ? `CLOSE @ ${state.executionPreview.estFillPx}`
-                : "KEEP LIMIT"}
-            </div>
-            <div className="g2-detail-label" style={{ fontSize: "9px" }}>
-              Slippage: {state.executionPreview.estSlippage} ppm (max {state.executionPreview.maxSlippage} ppm)
-            </div>
-            <div className="g2-detail-label" style={{ fontSize: "9px" }}>
-              {state.executionPreview.withinSlippage ? "WITHIN SLIPPAGE" : "EXCEEDS SLIPPAGE"}
-            </div>
-          </div>
-        )}
-
-        {/* Action row */}
-        <div className="g2-button-row">
-          {isFlat ? (
-            <button className="g2-button" disabled>FLAT VERIFIED</button>
-          ) : showCloseButton ? (
-            <>
-              {canCloseAtMarket ? (
-                <button
-                  className="g2-button"
-                  onClick={() => handleRecover("close_at_market")}
-                  disabled={recovering}
-                >
-                  {recovering ? "CLOSING…" : "CLOSE AT MARKET"}
-                </button>
-              ) : (
-                <button className="g2-button" disabled>
-                  SLIPPAGE TOO HIGH
-                </button>
-              )}
-              <button
-                className="g2-button-secondary"
-                onClick={() => handleRecover("keep_limit")}
-                disabled={recovering}
-              >
-                KEEP LIMIT
-              </button>
-            </>
-          ) : (
-            <button className="g2-button" disabled>NO ACTION</button>
-          )}
-        </div>
-
-        {/* Recovery result */}
-        {recoveryResult && (
-          <div className="g2-reason mt-2">
-            {recoveryResult.success
-              ? recoveryResult.flatVerified
-                ? `FLAT VERIFIED — position closed on exchange (order #${recoveryResult.orderId})`
-                : recoveryResult.verified
-                  ? `RECOVERY VERIFIED — ${recoveryResult.action === "close_at_market" ? "market close" : "limit kept"} (order #${recoveryResult.orderId})`
-                  : `RECOVERY SUBMITTED — awaiting exchange verification (order #${recoveryResult.orderId})`
-              : `RECOVERY FAILED — ${recoveryResult.error}`}
-          </div>
-        )}
-
-        {/* Hint */}
-        <div className="g2-hint">
-          {isFlat
-            ? "SESSION SAFE"
-            : showCloseButton
-              ? "TAP TO RECOVER"
-              : "TAP TO REFRESH"}
-        </div>
+    <div className="g2-screen">
+      <div className="g2-header">
+        <span className="g2-title">WICK</span>
+        <span className="g2-subtitle">· HYPERLIQUID TESTNET</span>
+        <span className={`g2-mode ${state.mockMode ? "g2-mode-mocked" : "g2-mode-live"}`}>
+          {state.mockMode ? "MOCK" : "LIVE"}
+        </span>
       </div>
+
+      <div className="g2-status">{state.state}</div>
+      
+      {state.error && (
+        <div className="g2-error">ERROR: {state.error}</div>
+      )}
+
+      <div className="g2-details">
+        <DetailRow label="COIN" value={state.coin} />
+        <DetailRow label="POSITION" value={state.positionSize + " ETH"} />
+        <DetailRow label="ENTRY" value={state.entryPx} />
+        <DetailRow label="COVERED" value={state.coveredSz + " ETH"} />
+        <DetailRow label="EXPOSURE" value={state.remainingExposure + " ETH"} />
+      </div>
+
+      <div className="g2-reason">{state.reason}</div>
+
+      {/* Browser fallback buttons - shown only when not on actual G2 */}
+      {showBrowserButtons && (
+        <div className="g2-actions">
+          <button 
+            className="g2-button-primary"
+            onClick={() => handleRecover("close_at_market")}
+            disabled={recovering}
+          >
+            {recovering ? "CLOSING..." : "CLOSE AT MARKET"}
+          </button>
+          <button 
+            className="g2-button-secondary"
+            onClick={() => handleRecover("keep_limit")}
+            disabled={recovering}
+          >
+            KEEP LIMIT
+          </button>
+        </div>
+      )}
+
+      {state.state === "FLAT_VERIFIED" && (
+        <div className="g2-success">FLAT VERIFIED</div>
+      )}
+    </div>
+  );
+}
+
+function DetailRow({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="g2-detail">
+      <span className="g2-label">{label}</span>
+      <span className="g2-value">{value}</span>
     </div>
   );
 }
