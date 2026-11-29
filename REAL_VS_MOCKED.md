@@ -36,6 +36,8 @@ The G2 screen always shows a **MOCK** or **LIVE** badge in the header:
 
 ## Evidence for judges
 
-The demo video shows MOCK mode running through the full UNPROTECTED → FLAT_VERIFIED flow. All reconciliation logic, state calculation, and verification are identical in LIVE mode — only the data source changes.
+The demo video shows MOCK mode running through the full UNPROTECTED → FLAT_VERIFIED flow. The reconciliation engine, state calculation, and verification are identical in LIVE mode — only the data source changes.
+
+**Note on mock values:** The mock fixture shows a position with `positionValue` and `marginUsed` values that demonstrate the triggered-but-unfilled failure case. For actual demo runs, the exact numbers may vary from the documented mock fixture description. The key is the **state transition flow**, not the specific numerical values.
 
 For LIVE mode testing, provide `HYPERLIQUID_PRIVATE_KEY` and a Hyperliquid testnet API wallet address.
