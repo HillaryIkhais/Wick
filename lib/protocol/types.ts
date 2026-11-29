@@ -30,6 +30,8 @@ export interface RecoveryPreview {
   recommendedAction: "close_at_market" | "keep_limit";
   estFillPx: bigint;
   estSlippage: bigint;
+  /** Slippage expressed in parts-per-million against the mid price. */
+  estSlippagePpm: bigint;
   maxSlippage: bigint;
   withinSlippage: boolean;
 }

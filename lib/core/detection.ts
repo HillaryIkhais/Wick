@@ -113,6 +113,7 @@ export function computeExecutionPreview(
       recommendedAction: "keep_limit",
       estFillPx: worstPx,
       estSlippage: 0n,
+      estSlippagePpm: 0n,
       maxSlippage: maxSlippagePpm,
       withinSlippage: false,
     };
@@ -135,6 +136,7 @@ export function computeExecutionPreview(
     recommendedAction: withinSlippage ? "close_at_market" : "keep_limit",
     estFillPx: worstPx,
     estSlippage,
+    estSlippagePpm: slippagePpm,
     maxSlippage: maxSlippagePpm,
     withinSlippage,
   };
@@ -148,6 +150,8 @@ export function detectExitState(
   coin: string,
 ): {
   state: ExitState;
+  entryPx: string;
+  leverage: number;
   gap: {
     positionSize: string;
     totalCoveredSz: string;
@@ -165,6 +169,7 @@ export function detectExitState(
     status: string;
     reduceOnly: boolean;
     isTrigger?: boolean;
+    triggerPx?: string;
   }>;
   triggeredNotFilled: { detected: boolean; evidence: Record<string, unknown> } | null;
 } {
@@ -173,6 +178,8 @@ export function detectExitState(
 
   return {
     state,
+    entryPx: chainState.position?.entryPx?.toString() ?? "0",
+    leverage: chainState.position?.leverage ?? 0,
     gap: gap
       ? {
           positionSize: gap.positionSize.toString(),

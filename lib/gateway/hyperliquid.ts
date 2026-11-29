@@ -17,6 +17,113 @@ import type {
   L2BookEntry,
 } from "./types";
 import type { Position, OpenOrder, Fill } from "../protocol/schemas";
+import { SCALE } from "../protocol/constants";
+
+/**
+ * Normalize a Hyperliquid wire value into internal BigInt fixed-point.
+ *
+ * Hyperliquid sends decimal strings ("3000.0", "0.1199"). The reconciliation
+ * engine needs exact integers, so every value is scaled on the way in and
+ * scaled back down on the way out. BigInt inputs are assumed to be already
+ * scaled (the mock fixtures are authored in fixed-point).
+ */
+export function toScaled(
+  raw: string | number | bigint | null | undefined,
+  scale: bigint,
+): bigint {
+  if (raw === null || raw === undefined) return 0n;
+  if (typeof raw === "bigint") return raw;
+
+  const text = String(raw).trim();
+  if (text === "") return 0n;
+
+  const negative = text.startsWith("-");
+  const body = negative ? text.slice(1) : text;
+  const [intPart, fracPart = ""] = body.split(".");
+  if (!/^\d*$/.test(intPart) || !/^\d*$/.test(fracPart)) return 0n;
+
+  const digits = intPart === "" ? "0" : intPart;
+  const frac = fracPart.padEnd(12, "0").slice(0, 12);
+  const whole = BigInt(digits) * scale;
+  const fraction = (BigInt(frac) * scale) / 10n ** 12n;
+  const value = whole + fraction;
+  return negative ? -value : value;
+}
+
+/** Inverse of toScaled: internal fixed-point back to a Hyperliquid decimal string. */
+export function fromScaled(value: bigint, scale: bigint): string {
+  const negative = value < 0n;
+  const a = negative ? -value : value;
+  const whole = a / scale;
+  const remainder = a % scale;
+  const decimals = scale.toString().length - 1;
+  const frac = remainder.toString().padStart(decimals, "0").replace(/0+$/, "");
+  return `${negative ? "-" : ""}${whole}${frac ? "." + frac : ""}`;
+}
+
+/**
+ * Paper-trading state.
+ *
+ * It has to live on the process, not on the module: Next.js compiles every
+ * route handler into its own bundle, so module-level state is NOT shared
+ * between /api/reconcile and /api/recover. A close performed in one route
+ * would be invisible to the other — the screen would never leave the
+ * triggered state. globalThis is shared by every bundle in the process.
+ *
+ * Seeded to the documented demo scenario (see REAL_VS_MOCKED.md):
+ *   ETH long, 0.1 ETH at $3000, stop-loss triggered at $2995 but NOT filled
+ *   (resting as a limit at $2990) → TRIGGERED_NOT_FILLED.
+ */
+interface WickMockState {
+  position: Position | null;
+  fills: Fill[];
+  orders: OpenOrder[];
+  book: L2Book | null;
+}
+
+const globalScope = globalThis as unknown as { __wickMockState?: WickMockState };
+
+function mockState(): WickMockState {
+  if (!globalScope.__wickMockState) {
+    globalScope.__wickMockState = {
+      position: {
+        coin: "ETH",
+        entryPx: BigInt("3000000000"), // $3000.0 at 1e6 price scale
+        leverage: 5,
+        positionValue: BigInt("100000000000"), // 0.1 ETH at 1e12 size scale
+        unrealizedPnl: BigInt("0"),
+        marginUsed: BigInt("20000000000"), // 0.02 ETH = 1/5 of notional
+      },
+      fills: [
+        {
+          coin: "ETH",
+          px: BigInt("3000000000"), // $3000.0
+          sz: BigInt("100000000000"), // 0.1 ETH
+          side: "buy",
+          time: Date.now() - 60000,
+          tid: 1,
+          hash: "0xmockfill",
+        },
+      ],
+      orders: [
+        {
+          coin: "ETH",
+          orderId: 998,
+          side: "sell",
+          px: BigInt("2990000000"), // $2990.0
+          sz: BigInt("100000000000"), // 0.1 ETH reduce-only stop
+          status: "triggered", // triggered, resting as limit — never filled
+          reduceOnly: true,
+          isTrigger: true,
+          triggerPx: BigInt("2995000000"), // $2995.0 trigger
+          origSz: BigInt("100000000000"),
+        },
+      ],
+      book: null,
+    };
+  }
+  return globalScope.__wickMockState;
+}
 
 class GatewayError extends Error {
   constructor(
@@ -34,12 +141,31 @@ export class HyperliquidGateway {
   private config: GatewayConfig;
   private nonce = 1;
 
-  // Module-level mock state so stops persist across gateway instances
-  // within the same server process (demo mode only).
-  private static mockPosition: Position | null = null;
-  private static mockFills: Fill[] = [];
-  private static mockOrders: OpenOrder[] = [];
-  private static mockL2Book: L2Book | null = null;
+  // Paper-trading state lives on the process so every route bundle shares it.
+  private static get mockPosition(): Position | null {
+    return mockState().position;
+  }
+  private static set mockPosition(value: Position | null) {
+    mockState().position = value;
+  }
+  private static get mockFills(): Fill[] {
+    return mockState().fills;
+  }
+  private static set mockFills(value: Fill[]) {
+    mockState().fills = value;
+  }
+  private static get mockOrders(): OpenOrder[] {
+    return mockState().orders;
+  }
+  private static set mockOrders(value: OpenOrder[]) {
+    mockState().orders = value;
+  }
+  private static get mockL2Book(): L2Book | null {
+    return mockState().book;
+  }
+  private static set mockL2Book(value: L2Book | null) {
+    mockState().book = value;
+  }
 
   constructor(config: GatewayConfig) {
     this.config = config;
@@ -81,7 +207,7 @@ export class HyperliquidGateway {
       // Simulates the triggered-but-unfilled failure scenario
       HyperliquidGateway.mockPosition = {
         coin,
-        entryPx: BigInt("3000"),
+        entryPx: BigInt("3000000000"),
         leverage: 5,
         positionValue: BigInt("60000000000"),
         unrealizedPnl: BigInt("0"),
@@ -97,17 +223,20 @@ export class HyperliquidGateway {
 
     const positions = (data as any).assetPositions ?? [];
     const found = positions.find(
-      (p: any) => p.position.coin === coin && p.position.positionValue !== "0",
+      (p: any) =>
+        p.position.coin === coin &&
+        p.position.positionValue !== undefined &&
+        Number(p.position.positionValue) !== 0,
     );
     if (!found) return null;
 
     return {
       coin: found.position.coin,
-      entryPx: found.position.entryPx,
+      entryPx: toScaled(found.position.entryPx, SCALE.PX),
       leverage: found.position.leverage,
-      positionValue: found.position.positionValue,
-      unrealizedPnl: found.position.unrealizedPnl,
-      marginUsed: found.position.marginUsed,
+      positionValue: toScaled(found.position.positionValue, SCALE.SZ),
+      unrealizedPnl: toScaled(found.position.unrealizedPnl, SCALE.SZ),
+      marginUsed: toScaled(found.position.marginUsed, SCALE.SZ),
       entryTime: found.position.entryTime,
     };
   }
@@ -142,8 +271,8 @@ export class HyperliquidGateway {
       .filter((f: any) => f.coin === coin)
       .map((f: any) => ({
         coin: f.coin,
-        px: f.px,
-        sz: f.sz,
+        px: toScaled(f.px, SCALE.PX),
+        sz: toScaled(f.sz, SCALE.SZ),
         side: f.side,
         time: f.time,
         tid: f.tid,
@@ -173,13 +302,25 @@ export class HyperliquidGateway {
         coin: o.coin,
         orderId: o.orderId,
         side: o.side,
-        px: o.px,
-        sz: o.sz,
-        status: o.status,
+        px: toScaled(o.px, SCALE.PX),
+        sz: toScaled(o.sz, SCALE.SZ),
+        // Hyperliquid reports cancelled orders as "canceled" (one l).
+        status:
+          o.status === "canceled"
+            ? "cancelled"
+            : o.status === "filled"
+              ? "filled"
+              : o.status === "triggered"
+                ? "triggered"
+                : "open",
         reduceOnly: o.reduceOnly,
-        isTrigger: o.isTrigger,
-        triggerPx: o.triggerPx,
-        origSz: o.origSz,
+        // A resting stop is reported as an open order carrying a trigger price.
+        isTrigger: o.triggerPx !== undefined && o.triggerPx !== null,
+        triggerPx:
+          o.triggerPx !== undefined && o.triggerPx !== null
+            ? toScaled(o.triggerPx, SCALE.PX)
+            : undefined,
+        origSz: toScaled(o.sz, SCALE.SZ),
       }));
   }
 
@@ -189,18 +330,18 @@ export class HyperliquidGateway {
       if (HyperliquidGateway.mockL2Book) {
         return HyperliquidGateway.mockL2Book;
       }
-      // Mock order book around 3000 for ETH
-      const mid = BigInt("3000");
+      // Mock order book around $3000 for ETH (1e6 price scale)
+      const mid = 3000n * SCALE.PX;
       const bidLevels: L2BookEntry[] = [];
       const askLevels: L2BookEntry[] = [];
       for (let i = 1; i <= 10; i++) {
         bidLevels.push({
-          px: mid - BigInt(i), // 2999, 2998, ... USD
+          px: mid - BigInt(i) * SCALE.PX, // 2999, 2998, ... USD
           sz: BigInt("200000000000"), // 0.2 ETH per level — 0.1 ETH exposure fits in 1 level
           n: i,
         });
         askLevels.push({
-          px: mid + BigInt(i), // 3001, 3002, ... USD
+          px: mid + BigInt(i) * SCALE.PX, // 3001, 3002, ... USD
           sz: BigInt("200000000000"),
           n: i,
         });
@@ -225,13 +366,13 @@ export class HyperliquidGateway {
         time: (data as any).time ?? Date.now(),
         levels: levels.map((l: any) => ({
           bidLevels: (l.bidLevels ?? []).map((b: any) => ({
-            px: BigInt(b.px),
-            sz: BigInt(b.sz),
+            px: toScaled(b.px, SCALE.PX),
+            sz: toScaled(b.sz, SCALE.SZ),
             n: b.n,
           })),
           askLevels: (l.askLevels ?? []).map((a: any) => ({
-            px: BigInt(a.px),
-            sz: BigInt(a.sz),
+            px: toScaled(a.px, SCALE.PX),
+            sz: toScaled(a.sz, SCALE.SZ),
             n: a.n,
           })),
         })),
@@ -317,7 +458,7 @@ export class HyperliquidGateway {
       // Mock: market close fills immediately, position goes to zero
       HyperliquidGateway.mockPosition = {
         coin: request.coin,
-        entryPx: BigInt("3000"),
+        entryPx: BigInt("3000000000"),
         leverage: 5,
         positionValue: BigInt("0"),
         unrealizedPnl: BigInt("0"),
@@ -514,16 +655,20 @@ export class HyperliquidGateway {
   ──────────────────────────────────────────────*/
 
   private buildOrderAction(request: PlaceStopOrderRequest): unknown {
+    // The API takes decimal strings, not internal fixed-point.
+    const size = fromScaled(BigInt(request.size), SCALE.SZ);
+    const stopPx = fromScaled(BigInt(request.stopPx), SCALE.PX);
+
     return {
       type: "order",
       order: {
         coin: request.coin,
         is_buy: request.side === "buy",
-        sz: request.size,
-        limit_px: request.stopPx,
+        sz: size,
+        limit_px: stopPx,
         order_type: {
           trigger: {
-            trigger_px: request.stopPx,
+            trigger_px: stopPx,
             is_market: false,
             tpsl: "sl",
           },
@@ -541,7 +686,7 @@ export class HyperliquidGateway {
       order: {
         coin: request.coin,
         is_buy: request.side === "buy",
-        sz: request.size,
+        sz: fromScaled(BigInt(request.size), SCALE.SZ),
         limit_px: "0", // market order
         order_type: {
           gtc: {}, // good-till-cancelled market

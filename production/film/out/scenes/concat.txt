@@ -1,0 +1,7 @@
+file 's01_hook.mp4'
+file 's02_mechanism.mp4'
+file 's03_reveal.mp4'
+file 's04_read.mp4'
+file 's05_hero.mp4'
+file 's06_proof.mp4'
+file 's07_payoff.mp4'

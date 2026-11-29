@@ -1,0 +1,26 @@
+{
+  "name": "wick-film",
+  "version": "1.0.0",
+  "private": true,
+  "description": "WICK — Hackathon demo film (Even Realities G2 × TVM Ventures × Daos Hub, Heads Up 2026)",
+  "license": "MIT",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "studio": "remotion studio",
+    "render": "remotion render src/index.ts WickFilm out/wick-demo.mp4 --codec=h264 --crf=17 --pixel-format=yuv420p",
+    "still": "remotion still src/index.ts WickFilm out/frame.png",
+    "bundle": "remotion bundle"
+  },
+  "dependencies": {
+    "@remotion/cli": "4.0.542",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "remotion": "4.0.542"
+  },
+  "devDependencies": {
+    "@types/react": "19.3.0",
+    "typescript": "5.9.3"
+  }
+}

@@ -32,7 +32,7 @@ const makeExitOrder = (overrides: Partial<{
   side: "buy" | "sell";
   px: string;
   sz: string;
-  status: string;
+  status: "open" | "filled" | "cancelled" | "triggered";
   reduceOnly?: boolean;
   isTrigger?: boolean;
   triggerPx?: string;

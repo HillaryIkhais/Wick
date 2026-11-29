@@ -7,6 +7,18 @@ export const HYPERLIQUID_TESTNET = {
   WS_URL: "wss://api.hyperliquid-testnet.xyz/ws",
 } as const;
 
+// Internal fixed-point scales.
+//
+// Hyperliquid returns decimal strings on the wire ("3000.0", "0.1199").
+// The gateway normalizes them into BigInt fixed-point so the pure
+// reconciliation engine can do exact integer math with no float drift.
+export const SCALE = {
+  /** Coin sizes: 1 coin unit = 1e12. */
+  SZ: 10n ** 12n,
+  /** Prices: 1 USD = 1e6. */
+  PX: 10n ** 6n,
+} as const;
+
 // Even Realities G2 monochrome display: 576 × 288
 export const G2_DISPLAY = {
   WIDTH: 576,

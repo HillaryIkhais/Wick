@@ -23,6 +23,129 @@
 }
 
 @layer components {
+  /* ── WICK page: faithful mirror of the 576×288 glasses canvas ───────── */
+  .wick-page {
+    @apply w-full h-full flex flex-col items-center justify-center gap-3;
+    background-color: #ffffff;
+  }
+
+  .wick-canvas {
+    position: relative;
+    width: 576px;
+    height: 288px;
+    background-color: #ffffff;
+    color: #000000;
+    font-family: "Courier New", Courier, monospace;
+    border: 2px solid #000000;
+    box-sizing: border-box;
+    overflow: hidden;
+    flex: 0 0 auto;
+  }
+
+  .wick-row {
+    position: absolute;
+    left: 0;
+    right: 0;
+    padding: 0 5px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: clip;
+  }
+
+  .wick-header {
+    top: 4px;
+    height: 30px;
+    font-size: 15px;
+    line-height: 30px;
+    color: #333333;
+    letter-spacing: 0.04em;
+  }
+
+  .wick-box {
+    position: absolute;
+    left: 0;
+    right: 2px;
+    box-sizing: border-box;
+    border: 1px solid #000000;
+    padding: 4px 7px;
+  }
+
+  .wick-hero {
+    top: 36px;
+    height: 70px;
+  }
+
+  .wick-hero-state {
+    font-size: 19px;
+    line-height: 30px;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+  }
+
+  .wick-hero-story {
+    font-size: 15px;
+    line-height: 30px;
+    color: #444444;
+  }
+
+  .wick-position {
+    top: 108px;
+    height: 30px;
+    font-size: 17px;
+    line-height: 30px;
+    font-weight: 700;
+  }
+
+  .wick-coverage {
+    top: 140px;
+    height: 30px;
+    font-size: 17px;
+    line-height: 30px;
+    font-weight: 700;
+  }
+
+  .wick-orders {
+    top: 172px;
+    height: 30px;
+    font-size: 15px;
+    line-height: 30px;
+    color: #333333;
+  }
+
+  .wick-footer {
+    top: 212px;
+    height: 72px;
+    font-size: 14px;
+    line-height: 30px;
+    color: #444444;
+  }
+
+  .wick-browser-actions {
+    width: 576px;
+    max-width: 92vw;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+  }
+
+  .wick-receipt {
+    width: 100%;
+    font-family: "Courier New", Courier, monospace;
+    font-size: 11px;
+    color: #000000;
+    border-top: 1px solid #000000;
+    padding-top: 6px;
+  }
+
+  .wick-error {
+    width: 100%;
+    font-family: "Courier New", Courier, monospace;
+    font-size: 11px;
+    color: #000000;
+    text-decoration: underline;
+  }
+
   .g2-screen {
     @apply bg-mono-bg text-mono-fg w-full h-full p-4 border-2 border-mono-fg box-border;
     /* G2 display: 576 x 288, monochrome */

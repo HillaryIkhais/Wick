@@ -128,6 +128,7 @@ export function reconcile(
     status: string;
     reduceOnly: boolean;
     isTrigger?: boolean;
+    triggerPx?: string;
   }>;
 } {
   const position = state.position;
@@ -242,7 +243,7 @@ export function reconcile(
 }
 
 function formatExitOrder(
-  o: { orderId: number; side: string; px: bigint; sz: bigint; status: string; reduceOnly?: boolean; isTrigger?: boolean; remainingSz?: bigint; },
+  o: { orderId: number; side: string; px: bigint; sz: bigint; status: string; reduceOnly?: boolean; isTrigger?: boolean; remainingSz?: bigint; triggerPx?: bigint; },
 ): {
   orderId: number;
   side: string;
@@ -252,6 +253,7 @@ function formatExitOrder(
   status: string;
   reduceOnly: boolean;
   isTrigger?: boolean;
+  triggerPx?: string;
 } {
   return {
     orderId: o.orderId,
@@ -262,6 +264,7 @@ function formatExitOrder(
     status: o.status,
     reduceOnly: o.reduceOnly ?? false,
     isTrigger: o.isTrigger,
+    triggerPx: o.triggerPx?.toString(),
   };
 }
 
